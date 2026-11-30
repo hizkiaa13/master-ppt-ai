@@ -1,6 +1,6 @@
 # 🚀 Master PPT AI — Generator PowerPoint Cerdas Berbasis AI
 
-Web aplikasi cerdas untuk merancang dan memproduksi **Master PowerPoint (.pptx)** berstandar studio profesional dengan copywriting materi siap pakai, kurasi tipografi modern, kepatuhan data placeholder Canva Ipsum, pustaka **189 layout katalog asli** dari *Base Layout Presentasi (One Piece Design Studio)*, serta pilihan **Auto AI vs Manual Layout Mode**.
+Web aplikasi cerdas untuk merancang dan memproduksi **Master PowerPoint (.pptx)** berstandar studio profesional dengan copywriting materi siap pakai, kurasi tipografi modern, kepatuhan data placeholder Canva Ipsum, pustaka **189 layout katalog asli** dari *Base Layout Presentasi (One Piece Design Studio)*, pilihan **Auto AI vs Manual Layout Mode**, **sketsa thumbnail visual 16:9 untuk setiap layout**, **area preview slide terpusat & responsif dengan kontrol zoom & fullscreen**, **penyetaraan tinggi kartu poin otomatis**, **sistem tipografi terpadu**, **sistem riwayat master persisten**, serta **regenerasi konten AI dinamis berbasis topik saat pergantian layout**.
 
 **🌐 Production URL:** [https://master-ppt-ai.vercel.app](https://master-ppt-ai.vercel.app)  
 **📦 Repository GitHub:** [https://github.com/hizkiaa13/master-ppt-ai](https://github.com/hizkiaa13/master-ppt-ai)
@@ -12,90 +12,97 @@ Web aplikasi cerdas untuk merancang dan memproduksi **Master PowerPoint (.pptx)*
 ### 1. 🎛️ Dua Mode Penyusunan Layout (Auto AI vs Susun Layout Sendiri)
 Sebelum men-generate materi, pengguna dapat menentukan pendekatan pembuatan slide sesuai kebutuhan:
 - **Auto Generate AI (Default)**: AI secara otomatis memilih kombinasi layout yang paling proporsional dari katalog 189 layout berdasarkan topik, konteks narasi, dan jumlah poin.
-- **Susun Layout Sendiri (Manual Layout Mode)**: Pengguna memiliki kendali penuh untuk memilih tata letak per slide pada antarmuka visual (Cover Front, Table of Contents, 1–6 Poin, Perbandingan/Comparison, Roadmap Steps, Grafik/Chart, Testimoni, Gambar & Teks, Cover Back). AI **menghormati 100%** pilihan tata letak pengguna dan fokus memproduksi copywriting substantif yang pas dengan jumlah poin layout tersebut.
+- **Susun Layout Sendiri (Manual Layout Mode)**: Pengguna memiliki kendali penuh untuk memilih tata letak per slide pada antarmuka visual. AI **menghormati 100%** pilihan tata letak pengguna dan fokus memproduksi copywriting substantif yang pas dengan jumlah poin layout tersebut.
+  - **Slide 1 dikunci ke Cover Depan** — hanya layout cover yang tersedia.
+  - **Slide terakhir dikunci ke Cover Belakang** — hanya layout closing yang tersedia.
+  - **Slide tengah** — tersedia seluruh layout konten (1–6 Poin, Comparison, Roadmap Steps, Chart, Testimoni, Gambar & Teks, Daftar Isi/Agenda).
 
-### 2. 🛡️ Sistem Validasi Slide & Anti-Dummy Text Ketat
-Mencegah terjadinya slide kosong, dummy text bahasa asing, atau template generik pada output presentasi maupun berkas PPTX:
-- **Deteksi Pola Dummy Otomatis**: Mendeteksi dan memblokir frasa seperti *"Lorem ipsum"*, *"Your Title Here"*, *"Write a short description"*, *"Add a main point"*, *"Poin strategi X untuk implementasi berkelanjutan"*, dsb.
-- **Targeted Single-Slide Retry**: Jika terdapat slide yang kosong atau mengandung dummy text, sistem secara cerdas melakukan retry **hanya pada slide yang bermasalah** ke Google Gemini, tanpa merombak slide lain yang sudah valid.
-- **Dynamic Substantive Fallback**: Jika setelah retry AI belum memberikan luaran sempurna, sistem otomatis menyusun poin materi konkret yang relevan langsung dengan judul dan deskripsi pengguna.
-- **Peringatan Sebelum Ekspor**: Jika pengguna mencoba mengunduh deck yang memiliki slide kosong/dummy, sistem menampilkan modal peringatan dan menandai thumbnail slide terkait dengan badge peringatan merah.
+### 2. 🖼️ Sketsa Pratinjau Visual (Thumbnail 16:9 Monokrom) pada Seluruh Layout
+Setiap pilihan layout dilengkapi dengan pratinjau thumbnail visual sketsa berskala 16:9 yang digambar langsung menggunakan SVG/React netral (`LayoutThumbnail.jsx`):
+- **Gaya Desain Monokrom Bersih**: Blok abu terang netral, garis abu gelap halus, dan latar putih tanpa teks palsu.
+- **Akurat Sesuai Struktur Asli**: Menampilkan tata letak kotak poin (1, 2, 3, 4, 5, 6 poin, perbandingan A/B, roadmap langkah, chart, testimoni, agenda, dan cover).
+- **Indikator Aksesori Lengkap**: Menampilkan penanda nomor urut halaman, badge langkah, serta kotak penanda posisi logo presentasi jika logo aktif.
+- **Tersedia di Dua Tempat**: Tampil pada pemilih dropdown di Step 3 preview dan pada kartu katalog modal layout.
 
-### 3. 📐 Bank Layout Lengkap (189 Layout Asli Tanpa Distandarisasi)
-Diadaptasi secara presisi dari katalog master 202 halaman *Base Layout Presentasi (One Piece Design Studio)*. Seluruh layout mempertahankan geometri persentase asli (0–100%), posisi badge, nomor kartu, dan rasio visualnya:
-- **Cover Depan (15 varian: `cover-p04` – `cover-p18`)**: Terpusat, editorial kiri, foto split, oval pill, badge perusahaan, majalah, dsb.
-- **Daftar Isi / Agenda (4 varian: `agenda-p20` – `agenda-p23`)**: Grid 2 kolom 01–06, daftar vertikal 01–08, foto kanan + 5 topik, list panah bertingkat.
-- **1 Poin (22 varian: `point1-p25` – `point1-p46`)**: Huge statement, split kiri, kolase foto, banner horizontal, pill badge, callout fakta, number highlight, dsb.
-- **2 Poin (40 varian: `point2-p48` – `point2-p87`)**: Kolom A/B, baris horizontal 01/02, perbandingan versus, kartu gambar ganda, circular mask, dsb.
-- **3 Poin (40 varian: `point3-p89` – `point3-p128`)**: 3 kolom bernomor, 3 kartu ikon, baris panah, timeline 3 titik, kartu gambar, dsb.
-- **4 Poin (15 varian: `point4-p130` – `point4-p144`)**: Grid 2x2, 4 baris horizontal, roadmap Step 1–4, kuadran bernomor, diamond layout, dsb.
-- **5 Poin (9 varian: `point5-p146` – `point5-p154`)**: Susunan 3 atas + 2 bawah, step box horizontal, timeline 01–05, list A–E, dsb.
-- **6 Poin (6 varian: `point6-p156` – `point6-p161`)**: Grid 3x2, 2 kolom x 3 baris panah, pill kartu, hexagonal grid, dsb.
-- **Chart & Data (9 varian: `chart-p163` – `chart-p171`)**: Bar chart split, line chart, pie chart 20%, demografi pria/wanita, 3 cincin donat persentase 67%, dsb.
-- **Testimoni (6 varian: `testi-p173` – `testi-p178`)**: 3 kartu avatar + rating, 3 lingkaran, 3 rounded bottom, kutipan visi besar, foto + kutipan split, dsb.
-- **Cover Belakang (23 varian: `closing-p180` – `closing-p202`)**: Thank You sentral, statement + kontak, oval Thank You, icon grid kontak, social pills, minimal goodbye, dsb.
-- **Template Legacy (25 varian)**: Tetap didukung penuh sebagai alias untuk kompatibilitas draft sebelumnya.
+### 3. 🔍 Preview Slide Lebih Besar, Terpusat, & Fleksibel
+Antarmuka Step 3 (Preview & Edit) dioptimalkan secara mendalam untuk kenyamanan pengguna:
+- **Area Preview Utama (70–75% Desktop)**: Slide berlatar putih tampil menonjol dengan bayangan halus di atas kontainer abu terang (`#F9FAFB`), selalu terpusat secara horizontal dan vertikal.
+- **Skala Dinamis 16:9 Berbasis Kontainer**: Menghitung rasio slide secara proporsional terhadap ukuran jendela layar tanpa terpotong (*contain fit*).
+- **Kontrol Zoom Terintegrasi**: Pilihan mode zoom **Fit (responsif)**, **75%**, dan **100% (ukuran penuh)**.
+- **Mode Fullscreen (Layar Penuh)**: Menampilkan slide dalam ukuran maksimal dengan navigasi keyboard (`ArrowLeft`, `ArrowRight`, `Esc`) dan thumbnail drawer di bagian bawah.
+- **Panel Kontrol Mandiri (25–30% Desktop)**: Sisi kanan dapat digulir sendiri (*independent scroll*) tanpa memanjangkan seluruh halaman.
 
-### 4. 🖤 Tema "Minimal Light Monochrome" & Desain Base Master
-Aplikasi menerapkan desain eksekutif **Minimal Light Monochrome** secara konsisten di seluruh halaman:
-- **Palet Warna Global**: Background utama putih bersih (`#FFFFFF`), background sekunder/panel (`#F9FAFB`), teks judul (`#111827`), teks body (`#4B5563`), teks muted (`#9CA3AF`), dan border halus (`#E5E7EB`).
-- **Tombol Primer Solid Black**: Seluruh tombol aksi utama menggunakan warna hitam solid (`#111827`) dengan teks putih (`#FFFFFF`) dan efek hover abu gelap (`#374151`). Tidak ada tombol biru, ungu, atau gradien acak.
-- **Kanvas Slide Bersih**: Latar belakang putih bersih (`#FFFFFF`) bebas dari container gelap maupun garis header hitam dekoratif yang tidak diinginkan, baik pada live preview canvas maupun berkas output PPTX.
+### 4. 📐 Penyetaraan Tinggi Kartu Poin yang Berjajar (Equal Card Heights)
+Mengatasi masalah kartu berantakan akibat panjang teks yang bervariasi:
+- **Tinggi Seragam per Baris / Slide**: Semua kartu poin dalam baris yang sama otomatis memiliki tinggi setara mengikuti kartu dengan konten terpanjang (`height: 100%`, flex/grid stretch).
+- **Pensejajaran Rata Atas (Top-Aligned)**: Konten dalam kartu disejajarkan dari atas agar judul sub-bab tetap sejajar rapi antar kartu.
+- **Spasi & Line Height Konsisten**: Menggunakan token jarak antar kartu, margin paragraf, dan line height body yang seragam di seluruh slide.
+- **Sinkron ke Ekspor PPTX**: Penyetaraan tinggi kartu dan spasi diterapkan presisi pada file `.pptx` hasil unduhan.
 
-### 5. 🖥️ Restrukturisasi Tata Letak Halaman Sesuai Fungsi
-- **Landing Page (Home)**: Tampilan hero bersih dengan judul besar di tengah, tombol CTA *"Mulai Sekarang"* (hitam solid), dan 4 kartu fitur utama berjejer horizontal.
-- **Autentikasi (Login & Register)**: Form kartu terpusat (`max-w-[400px]`) di atas latar abu terang (`#F9FAFB`) dengan kontras tinggi dan tombol submit full-width solid black.
-- **Navigasi Headbar Terpadu**: Navigasi atas yang ringkas dan konsisten (Dashboard, Buat Master, Riwayat, Profil, dan Menu Pengguna) dengan tata letak halaman yang luas, proporsional, dan bersih tanpa sidebar ganda.
-- **Dashboard**: Sambutan pengguna, tombol cepat *"Buat Master Baru"*, grid 3-kolom *"Draft Tersimpan"* dan *"Riwayat Master"* dengan empty state informatif.
-- **Generator Wizard 4-Langkah**:
-  - **Step 1 (Tema Selector)**: Form kartu terpusat (`max-w-[600px]`), judul wajib, slider 1–15 slide, dan pemilih mode *Auto AI* vs *Susun Layout Sendiri*.
-  - **Step 2 (Pilih Layout & Generate)**:
-    - *Auto AI*: Card konfirmasi ringkas dengan ringkasan setting dan tombol *"Mulai Generate dengan AI"*.
-    - *Manual*: Daftar slide vertikal/grid dengan tombol *"Ganti Layout"* dan modal visual katalog 189 layout studio (Slide 1 terkunci ke Cover Depan, Slide N ke Penutup).
-  - **Step 3 (Preview & Edit Slide - 2 Kolom Desktop)**:
-    - **Kolom Kiri (60%)**: Area preview slide 16:9 berlatar putih dengan border halus, toolbar formatting floating/sticky yang hanya muncul saat teks dipilih, dan tombol navigasi prev/next.
-    - **Kolom Kanan (40%)**: Panel kontrol layout aktif, dropdown ganti layout, toggle drag & resize + snap grid, daftar thumbnail vertikal scrollable dengan highlight border hitam pekat, dan tombol aksi (*"Simpan Perubahan"*, *"Reset Layout"*, *"Lanjut ke Download"*).
-  - **Step 4 (Download Card)**: Card terpusat (`max-w-[500px]`), thumbnail preview slide 1, ringkasan metadata presentasi, tombol *"Download PPTX"* full-width solid black, dan pemberitahuan otomatis tersimpan ke Riwayat Master.
-- **Riwayat Master (History)**: Pencarian cepat dan grid 3-kolom deck yang tersimpan dengan tombol *"Download Ulang"* (hitam solid) dan *"Hapus"*.
-- **Profil Pengguna**: Manajemen informasi akun dan ubah password dalam kartu terpusat.
+### 5. 🔤 Sistem Tipografi Terpadu (Typography System)
+Pengaturan tipografi modern dengan mode otomatis maupun penyesuaian manual:
+- **Mode Tipografi Otomatis**: Menghitung ukuran font judul dan isi secara cerdas berdasarkan jumlah poin dan panjang karakter agar tidak meluber keluar slide.
+- **Mode Tipografi Manual**: Pengguna dapat memilih keluarga font (Heading & Body), ukuran font absolut, rasio skala tipografi, line height, dan warna teks.
+- **Panel Tipografi Cepat**: Tersedia tombol panel tipografi pada Step 3 untuk mengganti font pairing eksekutif (Inter, Montserrat, Poppins, Roboto, Playfair, Merriweather, dsb.) secara instan.
 
-### 6. 📋 Kepatuhan Data Placeholder (Canva Ipsum Toolkit)
-Seluruh materi demonstrasi, nama, kontak, dan alamat terintegrasi dengan toolkit resmi 18 halaman (*Copy of Toolkit Teks-Teks Placeholder Canva Ipsum*):
-- **Alamat Indonesia**: Wajib menggunakan `Jl. Mangga Muda 17A, Cilandak, Jakarta Selatan 12310`.
-- **Alamat Internasional**: Wajib menggunakan `123 Anywhere St., Any City`.
-- **Kontak & Media**: Telepon `62-819-9977-3020` / `123-456-7890`, email `halo@situssupercanggih.co.id` / `hello@reallygreatsite.com`, website `www.situssupercanggih.co.id` / `www.reallygreatsite.com`.
-- **Modal Sisipkan Placeholder**: Tombol modal *"📋 Sisipkan Placeholder"* pada toolbar editor memudahkan penyisipan nama orang, institusi, kontak, dan alamat resmi ke slide secara instan.
-- **Auto-Sanitizer Backend**: Otomatis mengganti nama/alamat fiktif liar dengan entitas resmi Canva Ipsum.
+### 6. 🔄 Perilaku Penggantian Layout & Sub-Bab Dinamis Berbasis Topik
+Saat pengguna mengganti layout slide ke jumlah poin yang berbeda:
+- **Poin Lama Dipertahankan**: Konten poin yang sudah ada tidak hilang atau berkedip saat layout diubah.
+- **Saat Poin Bertambah (misal 1 -> 6 Poin)**: AI (`POST /api/ai/regenerate-slide`) dipanggil dengan konteks penuh (judul slide, tema besar presentasi, poin yang sudah ada, jumlah poin baru, dan bahasa output) untuk menyusun sub-bab baru yang saling melengkapi.
+- **Format Sub-Bab Terstruktur**: Setiap poin baru wajib berformat `[Judul Sub-Bab 2-5 Kata]: [Penjelasan substantif 1 kalimat]`.
+- **Pemblokiran Teks Contoh Generik**: Sistem dan validator (`isDummyText`) secara ketat melarang teks contoh klise seperti *"Penyelarasan Strategis"*, *"Standarisasi Pelaksanaan"*, *"Optimalisasi Berkelanjutan"*, *"Optimasi Kerja"*, *"Lorem Ipsum"*, dll.
+- **Generator Fallback Berbasis Kata Kunci Topik**: Jika koneksi AI lambat atau gagal, sistem secara otomatis mengekstrak kata kunci dari topik slide dan menyusun sub-bab substantif lokal (`topicSubtopicsGenerator.js`) disertai notifikasi halus.
+- **Saat Poin Berkurang (misal 6 -> 3 Poin)**: Poin dipotong dari bawah, memastikan poin teratas tetap utuh.
+- **Tampilan Tebal (Bold) Otomatis**: Judul sub-bab sebelum titik dua otomatis dicetak tebal (*bold*) baik pada tampilan preview canvas maupun pada file PPTX.
 
-### 7. 🎯 Copywriting Substantif & Relevansi Ketat
-- **Substansi Nyata**: Setiap poin berformat `[Nama Subtopik]: [Penjelasan konkret 1-2 kalimat informatif mengenai mekanisme/manfaatnya]`.
-- **Validasi Relevansi Dwibahasa**: Evaluasi keterkaitan judul dengan materi slide dengan kamus padanan lintas bahasa (ID ↔ EN). Jika relevansi rendah, sistem melakukan auto-retry terarah atau fallback cerdas.
+### 7. 📜 Riwayat Master Otomatis (History Save on Download)
+Setiap presentasi yang berhasil diunduh **otomatis tersimpan secara persisten** ke Riwayat Master:
+- **Alur Download Terpadu**: Pembuatan file PPTX diverifikasi terlebih dahulu, disimpan ke database Supabase, lalu proses unduhan di browser dipicu.
+- **Halaman Riwayat Master (`/history`)**: Menampilkan seluruh riwayat master dengan metadata lengkap (judul, jumlah slide, bahasa, tanggal pembuatan), tombol **Download Ulang**, dan tombol **Hapus**.
+- **Dashboard (`/dashboard`)**: Menampilkan ringkasan riwayat terbaru dengan tombol unduh cepat.
 
-### 8. 🌐 Dukungan Penuh Multi-Bahasa (🇮🇩 ID & 🇬🇧 EN)
-- **Pilihan Bahasa Fleksibel**: Tombol switcher *🇮🇩 Bahasa Indonesia* dan *🇬🇧 English* pada form awal generator.
-- **AI Prompt Khusus Bahasa Inggris**: Jika bahasa Inggris dipilih, instruksi prompt, aturan anti-drift, dan contoh *few-shot JSON* otomatis menggunakan 100% Bahasa Inggris murni.
-- **Renderer UI Dwibahasa**: Subjudul bawaan, info presenter, label kartu testimoni, chart, dan pesan penutup otomatis menyesuaikan bahasa yang dipilih.
+### 8. 🛡️ Sistem Validasi Slide & Anti-Dummy Text Ketat
+- **Deteksi Dummy Text Otomatis**: Regex pattern validator mencakup 30+ pola placeholder generik dan frasa klise.
+- **Targeted Single-Slide Retry**: Retry hanya pada slide bermasalah tanpa merombak slide lain yang valid.
+- **Peringatan Pra-Ekspor**: Menampilkan modal peringatan jika ada slide yang terdeteksi belum lengkap atau mengandung dummy text.
 
-### 9. 🛠️ Preview & Editor Slide Interaktif
-- **Kanvas Slide Berasio 16:9**: Representasi akurat sesuai output PowerPoint modern.
-- **Drag & Resize Bebas**: Didukung `react-rnd` dengan fitur *Snap to Grid* (grid 10px / 20px) dan panduan perataan (*Alignment Guidelines*).
-- **Text Formatting Toolbar**: Kontrol tebal (bold), miring (italic), garis bawah (underline), perataan teks (kiri, tengah, kanan), dan ukuran font.
-- **Dropdown Layout Dinamis**: Akses cepat ke seluruh 189 layout yang dikelompokkan rapi per kategori.
-- **Sistem Draft & Auto-Save**: Otomatis tersimpan secara periodik, shortcut `Ctrl+S` / `Cmd+S`, serta perlindungan *beforeunload*.
+### 9. 📐 Bank Layout Lengkap (189 Layout Asli Tanpa Distandarisasi)
+Diadaptasi secara presisi dari katalog master 202 halaman *Base Layout Presentasi (One Piece Design Studio)*:
+- **Cover Depan (15 varian: `cover-p04` – `cover-p18`)**
+- **Daftar Isi / Agenda (4 varian: `agenda-p20` – `agenda-p23`)**
+- **1 Poin (22 varian: `point1-p25` – `point1-p46`)**
+- **2 Poin (40 varian: `point2-p48` – `point2-p87`)**
+- **3 Poin (40 varian: `point3-p89` – `point3-p128`)**
+- **4 Poin (15 varian: `point4-p130` – `point4-p144`)**
+- **5 Poin (9 varian: `point5-p146` – `point5-p154`)**
+- **6 Poin (6 varian: `point6-p156` – `point6-p161`)**
+- **Chart & Data (9 varian: `chart-p163` – `chart-p171`)**
+- **Testimoni (6 varian: `testi-p173` – `testi-p178`)**
+- **Cover Belakang (23 varian: `closing-p180` – `closing-p202`)**
+- **Template Legacy (25 varian)**: Tetap didukung untuk kompatibilitas data lama.
 
-### 10. 🖼️ Fitur Logo Presentasi Global (Opsional)
-Pengguna dapat menyematkan identitas visual perusahaan atau institusi pada deck presentasi:
-- **Pengaturan Awal & Editor**: Input upload di Step 1 (Tema & Topik) dan panel konfigurasi cepat logo di Step 3 (Preview & Edit).
-- **Validasi Format & Ukuran**: Menerima format PNG dan JPEG hingga 2 MB dengan saran PNG transparan. Memvalidasi bahwa berkas terbaca sebagai gambar valid.
-- **Pilihan Posisi**: Kiri atas, kanan atas (default), kiri bawah, dan kanan bawah dengan radio card mini slide.
-- **Pilihan Ukuran**: Kecil, sedang (default), dan besar dengan rasio aspek terjaga (*contain aspect ratio*).
-- **Safe Area & Anti-Tabrakan**: Peringatan visual otomatis muncul jika elemen teks/konten mendekati atau menutupi posisi logo.
-- **Ekspor PPTX Beresolusi Tinggi**: Logo terbenam langsung ke berkas PowerPoint asli di setiap slide (termasuk cover dan penutup) dengan warna asli logo yang dipertahankan.
-- **Penyimpanan Persisten**: Terintegrasi aman dengan autosave draft dan snapshot riwayat master tanpa mengubah snapshot riwayat terdahulu.
+### 10. 🖤 Desain Base Master (Hitam & Putih / Black & White Studio Concept)
+- **Latar Belakang**: Putih bersih (`#FFFFFF`) di seluruh slide untuk kejernihan visual eksekutif.
+- **Tipografi Heading**: Hitam pekat (`#000000` / `#111827`) dengan bobot tebal dan kontras tinggi.
+- **Tipografi Body**: Abu-abu gelap elegan (`#1F2937` / `#374151`).
+- **Garis Aksen & Kartu**: Garis minimalis hitam pekat dan border kartu netral (`#E5E7EB`).
 
-### 11. 📥 Ekspor PPTX Native (PptxGenJS v4)
-- Menghasilkan file `.pptx` beresolusi 16:9 yang siap dipresentasikan di Microsoft PowerPoint, Google Slides, maupun Apple Keynote.
-- Mendukung ekspor langsung dari browser (client-side) maupun backend API dengan styling dan positioning presisi tanpa garis dekoratif header.
+### 11. 📋 Kepatuhan Data Placeholder (Canva Ipsum Toolkit)
+- Menggunakan standar entitas resmi dari panduan 18 halaman Canva Ipsum untuk nama alamat, kontak, email, dan situs web resmi (Indonesia & Internasional).
+- Tombol modal *"📋 Sisipkan Placeholder"* pada toolbar memudahkan penyisipan data demonstrasi instan.
+
+### 12. 🖼️ Fitur Logo Presentasi Global (Opsional)
+- Mendukung unggah logo (PNG/JPEG) dengan opsi posisi (kiri atas, kanan atas, kiri bawah, kanan bawah) dan ukuran (kecil, sedang, besar).
+- Peringatan anti-tabrakan otomatis jika ada teks yang menutupi logo.
+- Logo terbenam beresolusi tinggi langsung ke berkas PowerPoint asli.
+
+### 13. 📥 Ekspor PPTX Native (PptxGenJS v4)
+- Menghasilkan file `.pptx` 16:9 yang kompatibel sempurna dengan Microsoft PowerPoint, Google Slides, dan Keynote.
+- Format sub-bab bold dan perataan kartu tersimpan presisi sesuai preview.
+
+### 14. 📂 Sistem Draft & Autosave Persisten
+- Autosave berkala saat mengedit teks atau mengganti layout.
+- Shortcut `Ctrl+S` / `Cmd+S` dan proteksi konfirmasi saat hendak meninggalkan halaman.
 
 ---
 
@@ -103,9 +110,9 @@ Pengguna dapat menyematkan identitas visual perusahaan atau institusi pada deck 
 
 ```mermaid
 flowchart LR
-    A["Step 1: Tema & Topik<br/>(Judul, Deskripsi, Bahasa, Jumlah Slide, Mode Layout)"] --> B["Step 2: Generate AI / Susun Layout<br/>(Pilih Layout Manual jika Mode Manual, lalu Generate)"]
-    B --> C["Step 3: Preview & Edit<br/>(Ubah Teks, Ganti Layout, Drag & Resize)"]
-    C --> D["Step 4: Download PPTX<br/>(Validasi Bebas Dummy & Unduh Berkas Siap Pakai)"]
+    A["Step 1: Tema & Topik<br/>(Judul, Deskripsi, Bahasa, Jumlah Slide, Mode Layout, Logo)"] --> B["Step 2: Generate AI / Susun Layout<br/>(Pilih Layout Manual jika Mode Manual, lalu Generate)"]
+    B --> C["Step 3: Preview & Edit<br/>(Preview Besar 16:9, Zoom, Ganti Layout + Sub-Bab AI, Tipografi)"]
+    C --> D["Step 4: Download PPTX<br/>(Validasi Bebas Dummy → Simpan Riwayat → Unduh Berkas)"]
 ```
 
 ---
@@ -118,9 +125,10 @@ flowchart LR
 | **Styling** | Tailwind CSS 3 | Sistem styling utility-first dengan kontras tinggi |
 | **Interaktivitas Canvas** | react-rnd | Drag, move, dan resize elemen slide secara visual |
 | **Ikonografi** | Lucide React | Ikon modern, tajam, dan konsisten |
+| **Notifikasi** | react-hot-toast | Toast notification yang elegan dan responsif |
 | **Backend** | Node.js (v20+) + Express 5 | RESTful API modular dan terstruktur |
-| **AI Engine** | Google Gemini API (gemini-2.0-flash / gemini-1.5-flash) | Penyusun materi presentasi dan copywriting cerdas |
-| **Database** | Supabase (PostgreSQL) | Penyimpanan user, riwayat master, dan draft presentasi |
+| **AI Engine** | Google Gemini API (gemini-2.0-flash / gemini-1.5-flash) | Penyusun materi presentasi, copywriting cerdas, dan regenerasi sub-bab per slide |
+| **Database** | Supabase (PostgreSQL) | Penyimpanan user, riwayat master, draft presentasi, dan file PPTX |
 | **PPTX Generation** | PptxGenJS v4 | Library generator presentasi PPTX OpenXML berstandar industri |
 | **Deployment** | Vercel Serverless | Platform hosting production untuk frontend dan serverless API |
 
@@ -132,36 +140,110 @@ flowchart LR
 master-ppt-ai/
 ├── backend/
 │   ├── src/
-│   │   ├── controllers/              # Controller API (aiController, pptxController, dsb.)
-│   │   ├── prompts/                  # Master prompt generator (Auto AI & Manual Layout prompts)
-│   │   ├── routes/                   # Routing Express (ai.js, pptx.js, auth.js, dsb.)
-│   │   ├── services/                 # Layanan AI (aiService dengan targeted retry per slide)
-│   │   └── utils/                    # Bank data & logika pembantu
-│   │       ├── slideContentValidator.js  # Validasi slide & deteksi dummy text
-│   │       ├── layoutCatalog.js          # 189 Layout katalog lengkap dari PDF
-│   │       ├── layoutSelector.js         # Engine pemilihan layout dinamis
-│   │       ├── layoutTemplates.js        # Definisi template gabungan (214 layout)
-│   │       ├── placeholderToolkit.js     # Kamus lengkap Canva Ipsum (ID & EN)
-│   │       ├── contentValidator.js       # Validator relevansi dwibahasa
-│   │       └── textToolkit.js            # Pasangan font pairing terkurasi
+│   │   ├── controllers/
+│   │   │   ├── aiController.js           # Controller AI generate & regenerate slide
+│   │   │   ├── authController.js         # Controller autentikasi (register, login)
+│   │   │   ├── draftController.js        # Controller CRUD draft presentasi
+│   │   │   ├── historyController.js      # Controller riwayat master (save, list, delete, download)
+│   │   │   ├── pptxController.js         # Controller generate, preview, update, finalize, download PPTX
+│   │   │   ├── themeController.js        # Controller tema presentasi
+│   │   │   └── userController.js         # Controller profil pengguna
+│   │   ├── middleware/
+│   │   │   ├── auth.js                   # Middleware JWT authentication
+│   │   │   └── validation.js             # Middleware validasi input
+│   │   ├── prompts/
+│   │   │   ├── masterPrompt.js           # Master prompt generator (Auto AI & Manual Layout)
+│   │   │   └── regenerateSlidePrompt.js  # Prompt khusus regenerasi poin/sub-bab saat layout berubah
+│   │   ├── routes/
+│   │   │   ├── ai.js                     # Route /api/ai (generate + regenerate-slide)
+│   │   │   ├── auth.js                   # Route /api/auth (register, login)
+│   │   │   ├── draft.js                  # Route /api/drafts (CRUD draft)
+│   │   │   ├── history.js                # Route /api/history (save, list, detail, delete, download)
+│   │   │   ├── pptx.js                   # Route /api/pptx (generate, preview, update, finalize, download)
+│   │   │   ├── theme.js                  # Route /api/themes
+│   │   │   └── user.js                   # Route /api/user (profil)
+│   │   ├── services/
+│   │   │   └── aiService.js              # Layanan AI: generateCopywriting, regenerateSlideContent, fallback
+│   │   ├── utils/
+│   │   │   ├── topicSubtopicsGenerator.js # Generator sub-bab dinamis berbasis kata kunci topik (Node.js)
+│   │   │   ├── slideContentValidator.js  # Validasi slide & deteksi dummy text (30+ pola regex)
+│   │   │   ├── layoutCatalog.js          # 189 Layout katalog lengkap dari PDF
+│   │   │   ├── layoutSelector.js         # Engine pemilihan layout dinamis
+│   │   │   ├── layoutTemplates.js        # Definisi template gabungan (214 layout)
+│   │   │   ├── placeholderToolkit.js     # Kamus lengkap Canva Ipsum (ID & EN)
+│   │   │   ├── contentValidator.js       # Validator relevansi dwibahasa
+│   │   │   ├── textToolkit.js            # Pasangan font pairing terkurasi
+│   │   │   ├── aiEngine.js              # Rule-based fallback engine
+│   │   │   ├── colorDatabase.js         # Database warna
+│   │   │   ├── fontDatabase.js          # Database font
+│   │   │   └── layoutDatabase.js        # Database layout legacy
+│   │   ├── config/
+│   │   │   ├── supabase.js              # Konfigurasi Supabase client
+│   │   │   ├── jwt.js                   # Konfigurasi JWT
+│   │   │   └── database.js             # Konfigurasi database
+│   │   └── app.js                       # Entry point Express server
+│   ├── supabase-migration.sql           # Migrasi skema database lengkap
 │   ├── .env.example
 │   └── package.json
 ├── frontend/
 │   ├── src/
-│   │   ├── components/               # Komponen UI
-│   │   │   ├── Generator/            # ThemeSelector, ManualLayoutSelector, SlidePreview, dsb.
-│   │   ├── pages/                    # Halaman utama (Generator, Dashboard, History, dsb.)
-│   │   ├── services/                 # Client API (ai.js, pptx.js, auth.js)
-│   │   └── utils/                    # Utilitas frontend
-│   │       ├── slideContentValidator.js  # Validasi sebelum ekspor PPTX
-│   │       ├── layoutCatalog.js          # ES Module katalog 189 layout
-│   │       ├── layoutRenderer.js         # Engine render layout ke placeholder
-│   │       ├── aiMapper.js               # Mapper respons AI ke slide editor
-│   │       ├── placeholderToolkit.js     # Kamus placeholder Canva Ipsum (Client)
-│   │       └── pptxGenerator.js          # Generator PPTX client-side
+│   │   ├── components/
+│   │   │   ├── Generator/
+│   │   │   │   ├── ThemeSelector.jsx          # Form input tema (judul, deskripsi, bahasa, mode layout)
+│   │   │   │   ├── ManualLayoutSelector.jsx   # Pemilih layout manual per slide (cover/content/closing)
+│   │   │   │   ├── SlidePreview.jsx           # Kanvas preview terpusat, zoom, fullscreen, edit teks, & layout
+│   │   │   │   ├── LayoutThumbnail.jsx        # Komponen sketsa thumbnail visual 16:9 monokrom
+│   │   │   │   ├── TypographyPanel.jsx        # Panel kontrol tipografi terpadu (font, size, spacing)
+│   │   │   │   ├── LogoUploader.jsx           # Unggah & konfigurasi posisi logo presentasi
+│   │   │   │   ├── SlideCountSelector.jsx     # Pemilih jumlah slide
+│   │   │   │   ├── TextFormattingToolbar.jsx  # Toolbar formatting teks (bold, italic, align)
+│   │   │   │   ├── PlaceholderModal.jsx       # Modal sisipkan placeholder Canva Ipsum
+│   │   │   │   ├── AlignmentGuidelines.jsx    # Panduan perataan visual
+│   │   │   │   └── ExitConfirmation.jsx       # Dialog konfirmasi keluar
+│   │   │   ├── Dashboard/
+│   │   │   │   └── DraftCard.jsx              # Kartu draft di dashboard
+│   │   │   └── Layout/
+│   │   │       ├── Navbar.jsx                 # Navigasi utama
+│   │   │       └── Footer.jsx                 # Footer
+│   │   ├── pages/
+│   │   │   ├── Home.jsx                       # Landing page
+│   │   │   ├── Login.jsx                      # Halaman login
+│   │   │   ├── Register.jsx                   # Halaman registrasi
+│   │   │   ├── Dashboard.jsx                  # Dashboard (riwayat + draft)
+│   │   │   ├── Generator.jsx                  # Generator 4 langkah + download & save history
+│   │   │   ├── History.jsx                    # Halaman riwayat master lengkap
+│   │   │   └── Profile.jsx                    # Halaman profil pengguna
+│   │   ├── hooks/
+│   │   │   ├── useAuth.jsx                    # Hook autentikasi + AuthProvider
+│   │   │   └── useDraft.js                    # Hook manajemen draft
+│   │   ├── services/
+│   │   │   ├── ai.js                          # Client API AI (generate + regenerateSlideContent)
+│   │   │   ├── pptx.js                        # Client API PPTX (generate, download, saveHistory, dsb.)
+│   │   │   ├── auth.js                        # Client API autentikasi
+│   │   │   ├── draft.js                       # Client API draft
+│   │   │   └── api.js                         # Axios instance (base URL, interceptor, JWT header)
+│   │   ├── utils/
+│   │   │   ├── topicSubtopicsGenerator.js     # Generator sub-bab berbasis topik (Client ES Module)
+│   │   │   ├── typographySystem.js            # Sistem tipografi, skala modular, & equalizer tinggi kartu
+│   │   │   ├── slideContentValidator.js       # Validasi sebelum ekspor PPTX (frontend)
+│   │   │   ├── layoutCatalog.js               # ES Module katalog 189 layout
+│   │   │   ├── layoutRenderer.js              # Engine render layout ke placeholder + applyLayoutToSlide
+│   │   │   ├── aiMapper.js                    # Mapper respons AI ke slide editor
+│   │   │   ├── placeholderToolkit.js          # Kamus placeholder Canva Ipsum (Client)
+│   │   │   ├── pptxGenerator.js               # Generator PPTX client-side (PptxGenJS)
+│   │   │   ├── autoResizeTextarea.js          # Utilitas auto-resize textarea
+│   │   │   └── textToolkit.js                 # Font pairing toolkit (Client)
+│   │   ├── App.jsx                            # Root App dengan routing & ProtectedRoute
+│   │   ├── main.jsx                           # Entry point React
+│   │   └── index.css                          # Global styles (Tailwind)
+│   ├── index.html
 │   ├── vite.config.js
+│   ├── tailwind.config.js
+│   ├── postcss.config.js
 │   └── package.json
-├── vercel.json                       # Konfigurasi deployment Vercel monorepo
+├── Base Layout Presentasi.pdf                 # Katalog sumber 202 halaman (189 layout)
+├── Copy-of-Toolkit-Teks-Teks-Placeholder-Canva-Ipsum.pdf  # Toolkit Canva Ipsum (18 halaman)
+├── .gitignore
 └── README.md
 ```
 
@@ -169,15 +251,93 @@ master-ppt-ai/
 
 ## 🌐 Endpoint API Utama
 
+### AI & Konten
+
 | Metode | Endpoint | Deskripsi | Akses |
 |---|---|---|---|
-| `POST` | `/api/ai/generate` | Menghasilkan struktur slide, copywriting, dan rekomendasi layout AI (Mendukung Auto & Manual Layout) | Publik (Rate-limited) |
+| `POST` | `/api/ai/generate` | Menghasilkan struktur slide, copywriting, dan rekomendasi layout AI (Auto & Manual Mode) | Publik (Rate-limited: 60 req/15 menit) |
+| `POST` | `/api/ai/regenerate-slide` | Regenerasi poin & sub-bab kontekstual satu slide saat layout berubah (AI + Topic Fallback) | Publik (Rate-limited: 60 req/15 menit) |
+
+### PPTX & Slide
+
+| Metode | Endpoint | Deskripsi | Akses |
+|---|---|---|---|
 | `POST` | `/api/pptx/generate` | Menyusun master deck PowerPoint dan menyimpan ke database | JWT |
-| `GET` | `/api/pptx/history` | Mengambil daftar riwayat master presentasi pengguna | JWT |
-| `POST` | `/api/pptx/finalize/:id` | Finalisasi dan produksi berkas PPTX siap unduh | JWT |
+| `GET` | `/api/pptx/preview/:masterId` | Mengambil preview slide dari master deck | JWT |
+| `PUT` | `/api/pptx/slide/:masterId/:slideNumber` | Memperbarui konten satu slide | JWT |
+| `PUT` | `/api/pptx/slides/:masterId` | Memperbarui seluruh slide sekaligus | JWT |
+| `POST` | `/api/pptx/finalize/:masterId` | Finalisasi dan produksi berkas PPTX final | JWT |
+| `GET` | `/api/pptx/download/:id` | Mengunduh file PPTX | JWT |
+| `GET` | `/api/pptx/history` | Mengambil daftar riwayat master (alias legacy) | JWT |
+
+### Riwayat Master
+
+| Metode | Endpoint | Deskripsi | Akses |
+|---|---|---|---|
+| `POST` | `/api/history/save` | Menyimpan deck master final ke riwayat saat download | JWT |
+| `GET` | `/api/history` | Mengambil daftar riwayat master milik pengguna | JWT |
+| `GET` | `/api/history/:id` | Mengambil detail satu riwayat master | JWT |
+| `DELETE` | `/api/history/:id` | Menghapus satu riwayat master | JWT |
+| `GET` | `/api/history/:id/download` | Mengunduh ulang file PPTX dari riwayat | JWT |
+
+### Draft
+
+| Metode | Endpoint | Deskripsi | Akses |
+|---|---|---|---|
+| `POST` | `/api/drafts` | Membuat atau memperbarui draft presentasi | JWT |
+| `GET` | `/api/drafts` | Mengambil daftar draft milik pengguna | JWT |
+| `GET` | `/api/drafts/:id` | Mengambil detail satu draft | JWT |
+| `DELETE` | `/api/drafts/:id` | Menghapus satu draft | JWT |
+
+### Autentikasi & Pengguna
+
+| Metode | Endpoint | Deskripsi | Akses |
+|---|---|---|---|
 | `POST` | `/api/auth/register` | Pendaftaran akun baru | Publik |
 | `POST` | `/api/auth/login` | Masuk dan memperoleh token JWT | Publik |
+| `GET` | `/api/user/profile` | Mengambil profil pengguna | JWT |
+| `PUT` | `/api/user/profile` | Memperbarui profil pengguna | JWT |
+| `PUT` | `/api/user/password` | Mengubah kata sandi | JWT |
 | `GET` | `/api/health` | Status kesehatan API backend | Publik |
+
+---
+
+## 🗄️ Skema Database (Supabase / PostgreSQL)
+
+### Tabel `ppt_users`
+Menyimpan akun pengguna, email terenkripsi, dan hash password bcrypt.
+
+### Tabel `themes`
+Menyimpan konfigurasi tema eksekutif, font pairings, warna hitam-putih, dan layout templates.
+
+### Tabel `master_histories`
+Menyimpan riwayat master presentasi yang telah diunduh:
+- `id`, `user_id`, `theme_id`, `theme_name`, `title`, `slide_count`
+- `output_language`, `layout_mode`, `layout_selections`
+- `custom_fonts`, `custom_colors`, `custom_layouts`, `logo_config`
+- `slide_previews`, `edited_slides`, `final_data`
+- `pptx_file_path`, `final_pptx_path`, `created_at`
+
+### Tabel `drafts`
+Menyimpan draft presentasi yang sedang dikerjakan:
+- `id`, `user_id`, `title`, `description`, `status`
+- `output_language`, `layout_mode`, `layout_selections`
+- `form_data`, `slides_data`, `master_id`, `step`
+- `created_at`, `updated_at`
+
+---
+
+## 📊 Halaman Aplikasi
+
+| Rute | Halaman | Akses | Deskripsi |
+|---|---|---|---|
+| `/` | Home | Publik | Landing page dengan perkenalan fitur utama |
+| `/login` | Login | Publik | Autentikasi masuk pengguna |
+| `/register` | Register | Publik | Pendaftaran akun baru |
+| `/dashboard` | Dashboard | JWT | Ringkasan riwayat unduhan, draft aktif, dan statistik |
+| `/generator` | Generator | JWT | Wizard 4 langkah pembuatan presentasi cerdas |
+| `/history` | Riwayat Master | JWT | Daftar lengkap riwayat master + unduh ulang + hapus |
+| `/profile` | Profil | JWT | Pengaturan data akun dan kata sandi |
 
 ---
 
@@ -214,8 +374,7 @@ JWT_SECRET=your_jwt_secret_key_here
 ### 3. Instalasi Dependensi & Menjalankan
 Jalankan dari direktori root proyek:
 ```bash
-# Instalasi modul
-npm install
+# Instalasi modul backend dan frontend
 cd master-ppt-ai/backend && npm install
 cd ../frontend && npm install
 cd ../../
@@ -244,6 +403,24 @@ Aplikasi telah dikonfigurasi untuk deployment seamless ke Vercel:
    npx vercel --prod --yes
    ```
 3. Domain aktif: `https://master-ppt-ai.vercel.app`
+
+---
+
+## 📝 Changelog
+
+| Commit | Deskripsi |
+|---|---|
+| `9059370` | 🔄 Sub-bab dinamis berbasis topik saat ganti layout (`topicSubtopicsGenerator.js`) & pembasmian dummy text |
+| `83afae9` | 🖼️ Pratinjau visual sketsa thumbnail 16:9 monokrom pada seluruh pilihan layout (`LayoutThumbnail.jsx`) |
+| `355db03` | 🔍 Preview slide lebih besar (70–75%) dan terpusat dengan skala dinamis, zoom mode, & fullscreen modal |
+| `481a312` | 📜 Perbaikan penyimpanan riwayat master otomatis saat unduh PPTX & sinkronisasi database |
+| `ef44404` | 📐 Penyetaraan tinggi kartu poin berjajar (`equalizePointCardHeights`) & token jarak spasi seragam |
+| `c58a515` | ✅ Riwayat master otomatis saat download + AI regenerasi konten saat layout berubah |
+| `c8d5cac` | ✅ Full 189 layout pada mode manual dengan isolasi cover & closing |
+| `0285ab1` | ✅ Validasi anti-dummy text + mode Auto AI vs Manual Layout |
+| `ffbea2e` | 🌐 Perbaikan output 100% English saat bahasa Inggris dipilih |
+| `63d7cc0` | 📐 Katalog lengkap 189 layout dari PDF tanpa standarisasi |
+| `1c951d6` | 📋 Toolkit Canva Ipsum + modal sisipkan placeholder |
 
 ---
 

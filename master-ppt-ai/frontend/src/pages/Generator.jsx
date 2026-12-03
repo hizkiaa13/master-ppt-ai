@@ -11,6 +11,7 @@ import ManualLayoutSelector, { getDefaultLayoutSelections } from '../components/
 import SlidePreview from '../components/Generator/SlidePreview';
 import ExitConfirmation from '../components/Generator/ExitConfirmation';
 import { useDraft } from '../hooks/useDraft';
+import { useNavigationGuard } from '../hooks/useNavigationGuard';
 import toast from 'react-hot-toast';
 import {
   Sparkles, Download, Type, Layout, CheckCircle,
@@ -273,6 +274,18 @@ export default function Generator() {
       navigate(path);
     }
   };
+
+  // Daftarkan pengaman navigasi ke Navbar (klik logo atau menu lain saat ada perubahan belum selesai)
+  const { registerGuard } = useNavigationGuard();
+  const triggerExitRef = useRef(triggerExit);
+  triggerExitRef.current = triggerExit;
+
+  useEffect(() => {
+    const unregister = registerGuard((targetPath) => {
+      triggerExitRef.current(targetPath);
+    });
+    return unregister;
+  }, [registerGuard]);
 
   // ─── Step navigation ────────────────────────────────────────
   const handleProceedToStep2 = () => {

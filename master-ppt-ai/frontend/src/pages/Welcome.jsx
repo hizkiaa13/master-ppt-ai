@@ -141,7 +141,6 @@ export default function WelcomePage() {
     return cleanup;
   }, [loadSummary, location.key]);
 
-  // Pastikan data dibersihkan jika user logout
   useEffect(() => {
     if (!user) {
       setDrafts([]);
@@ -173,7 +172,6 @@ export default function WelcomePage() {
     sortedHistory.length === 0 &&
     activeDrafts.length === 0;
 
-  // Gabungkan aktivitas terakhir (maksimal 5 item terbaru)
   const recentActivities = [
     ...activeDrafts.map((d) => ({
       id: `draft-${d.id}`,
@@ -214,14 +212,14 @@ export default function WelcomePage() {
 
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-white">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-10">
-        {/* 1. Sapaan & 4. Tombol Aksi */}
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-12">
+        {/* 1. Sapaan & Tombol Aksi */}
         <section className="space-y-6 pb-8 border-b border-gray-200">
-          <div className="space-y-2">
-            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">
+          <div className="space-y-2.5 max-w-[68ch]">
+            <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 tracking-tight leading-[1.2]">
               Selamat datang kembali, {user?.name || 'Pengguna'}
             </h1>
-            <p className="text-sm text-gray-600">
+            <p className="text-base sm:text-lg font-medium text-gray-600 leading-[1.5]">
               Ini ringkasan pekerjaan Anda sejauh ini.
             </p>
           </div>
@@ -255,101 +253,103 @@ export default function WelcomePage() {
           </div>
         </section>
 
-        {/* 2. Ringkasan Pekerjaan */}
+        {/* 2. Ringkasan Pekerjaan (Angka Besar + Label Kecil di Bawahnya) */}
         <section aria-label="Ringkasan pekerjaan" className="space-y-4">
-          <h2 className="text-base font-bold text-gray-900">Ringkasan Pekerjaan</h2>
+          <h2 className="text-lg font-semibold text-gray-900 leading-[1.25]">
+            Ringkasan Pekerjaan
+          </h2>
 
           {isNewUserWithoutData ? (
-            <div className="bg-[#F9FAFB] border border-dashed border-gray-300 rounded-xl p-8 text-center space-y-3">
+            <div className="bg-[#F9FAFB] border border-dashed border-gray-300 rounded-xl p-8 sm:p-10 text-center space-y-4">
               <div className="w-11 h-11 rounded-xl bg-gray-200 text-gray-700 flex items-center justify-center mx-auto">
                 <Sparkles className="w-5 h-5" />
               </div>
-              <div className="space-y-1">
-                <h3 className="text-sm font-bold text-gray-900">
+              <div className="space-y-2 max-w-[65ch] mx-auto">
+                <h3 className="text-base font-semibold text-gray-900">
                   Mulai Pekerjaan Presentasi Pertama Anda
                 </h3>
-                <p className="text-xs text-gray-600 max-w-md mx-auto leading-relaxed">
+                <p className="text-sm text-gray-600 leading-[1.5]">
                   Anda belum memiliki master tersimpan atau draft aktif. Buat Master PowerPoint pertama Anda dengan bantuan AI dalam hitungan detik.
                 </p>
               </div>
               <div className="pt-1">
                 <Link
                   to="/generator"
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-gray-900 hover:bg-gray-800 text-white text-xs font-semibold rounded-lg transition-colors"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-gray-900 hover:bg-gray-800 text-white text-sm font-semibold rounded-lg transition-colors"
                 >
-                  <Plus className="w-3.5 h-3.5" />
+                  <Plus className="w-4 h-4" />
                   <span>Buat Master Baru</span>
                 </Link>
               </div>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {/* Jumlah Master */}
-              <div className="bg-[#F9FAFB] border border-gray-200 rounded-xl p-5 space-y-2">
-                <div className="flex items-center justify-between text-xs font-medium text-gray-500">
-                  <span>Master Dibuat</span>
-                  <FileText className="w-4 h-4 text-gray-400" />
+              {/* Kartu 1: Master Dibuat */}
+              <div className="bg-[#F9FAFB] border border-gray-200 rounded-xl p-5 flex flex-col justify-between gap-3">
+                <div className="flex items-center justify-between">
+                  {loadingHistory ? (
+                    <div className="h-8 w-14 bg-gray-200 rounded animate-pulse" />
+                  ) : historyError ? (
+                    <p className="text-xs font-medium text-red-600">Gagal memuat</p>
+                  ) : (
+                    <p className="text-3xl font-bold text-gray-900 tracking-tight leading-[1.15]">
+                      {sortedHistory.length}
+                    </p>
+                  )}
+                  <FileText className="w-4 h-4 text-gray-400 shrink-0" />
                 </div>
-                {loadingHistory ? (
-                  <div className="h-7 w-16 bg-gray-200 rounded animate-pulse" />
-                ) : historyError ? (
-                  <p className="text-xs font-medium text-red-600">Gagal memuat riwayat</p>
-                ) : (
-                  <p className="text-2xl font-bold text-gray-900 tracking-tight">
-                    {sortedHistory.length}
-                  </p>
-                )}
+                <p className="text-xs font-medium text-gray-500">Master Dibuat</p>
               </div>
 
-              {/* Jumlah Draft */}
-              <div className="bg-[#F9FAFB] border border-gray-200 rounded-xl p-5 space-y-2">
-                <div className="flex items-center justify-between text-xs font-medium text-gray-500">
-                  <span>Draft Dikerjakan</span>
-                  <BookOpen className="w-4 h-4 text-gray-400" />
+              {/* Kartu 2: Draft Dikerjakan */}
+              <div className="bg-[#F9FAFB] border border-gray-200 rounded-xl p-5 flex flex-col justify-between gap-3">
+                <div className="flex items-center justify-between">
+                  {loadingDrafts ? (
+                    <div className="h-8 w-14 bg-gray-200 rounded animate-pulse" />
+                  ) : draftsError ? (
+                    <p className="text-xs font-medium text-red-600">Gagal memuat</p>
+                  ) : (
+                    <p className="text-3xl font-bold text-gray-900 tracking-tight leading-[1.15]">
+                      {activeDrafts.length}
+                    </p>
+                  )}
+                  <BookOpen className="w-4 h-4 text-gray-400 shrink-0" />
                 </div>
-                {loadingDrafts ? (
-                  <div className="h-7 w-16 bg-gray-200 rounded animate-pulse" />
-                ) : draftsError ? (
-                  <p className="text-xs font-medium text-red-600">Gagal memuat draft</p>
-                ) : (
-                  <p className="text-2xl font-bold text-gray-900 tracking-tight">
-                    {activeDrafts.length}
-                  </p>
-                )}
+                <p className="text-xs font-medium text-gray-500">Draft Dikerjakan</p>
               </div>
 
-              {/* Jumlah Slide */}
-              <div className="bg-[#F9FAFB] border border-gray-200 rounded-xl p-5 space-y-2">
-                <div className="flex items-center justify-between text-xs font-medium text-gray-500">
-                  <span>Slide Dihasilkan</span>
-                  <Layers className="w-4 h-4 text-gray-400" />
+              {/* Kartu 3: Slide Dihasilkan */}
+              <div className="bg-[#F9FAFB] border border-gray-200 rounded-xl p-5 flex flex-col justify-between gap-3">
+                <div className="flex items-center justify-between">
+                  {loadingHistory ? (
+                    <div className="h-8 w-16 bg-gray-200 rounded animate-pulse" />
+                  ) : historyError ? (
+                    <p className="text-xs font-medium text-red-600">Gagal memuat</p>
+                  ) : (
+                    <p className="text-3xl font-bold text-gray-900 tracking-tight leading-[1.15]">
+                      {totalSlidesGenerated}
+                    </p>
+                  )}
+                  <Layers className="w-4 h-4 text-gray-400 shrink-0" />
                 </div>
-                {loadingHistory ? (
-                  <div className="h-7 w-16 bg-gray-200 rounded animate-pulse" />
-                ) : historyError ? (
-                  <p className="text-xs font-medium text-red-600">Gagal memuat riwayat</p>
-                ) : (
-                  <p className="text-2xl font-bold text-gray-900 tracking-tight">
-                    {totalSlidesGenerated}
-                  </p>
-                )}
+                <p className="text-xs font-medium text-gray-500">Slide Dihasilkan</p>
               </div>
 
-              {/* Unduhan Terakhir */}
-              <div className="bg-[#F9FAFB] border border-gray-200 rounded-xl p-5 space-y-2">
-                <div className="flex items-center justify-between text-xs font-medium text-gray-500">
-                  <span>Unduhan Terakhir</span>
-                  <Clock className="w-4 h-4 text-gray-400" />
+              {/* Kartu 4: Unduhan Terakhir */}
+              <div className="bg-[#F9FAFB] border border-gray-200 rounded-xl p-5 flex flex-col justify-between gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  {loadingHistory ? (
+                    <div className="h-8 w-28 bg-gray-200 rounded animate-pulse" />
+                  ) : historyError ? (
+                    <p className="text-xs font-medium text-red-600">Gagal memuat</p>
+                  ) : (
+                    <p className="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight leading-[1.2] truncate">
+                      {formatShortDate(lastDownloadDate)}
+                    </p>
+                  )}
+                  <Clock className="w-4 h-4 text-gray-400 shrink-0" />
                 </div>
-                {loadingHistory ? (
-                  <div className="h-7 w-28 bg-gray-200 rounded animate-pulse" />
-                ) : historyError ? (
-                  <p className="text-xs font-medium text-red-600">Gagal memuat riwayat</p>
-                ) : (
-                  <p className="text-base sm:text-lg font-bold text-gray-900 tracking-tight truncate">
-                    {formatShortDate(lastDownloadDate)}
-                  </p>
-                )}
+                <p className="text-xs font-medium text-gray-500">Unduhan Terakhir</p>
               </div>
             </div>
           )}
@@ -359,7 +359,9 @@ export default function WelcomePage() {
         {!isNewUserWithoutData && (
           <section aria-label="Aktivitas terakhir" className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-bold text-gray-900">Aktivitas Terakhir</h2>
+              <h2 className="text-lg font-semibold text-gray-900 leading-[1.25]">
+                Aktivitas Terakhir
+              </h2>
               <div className="flex items-center gap-4 text-xs font-medium">
                 <Link to="/drafts" className="text-gray-600 hover:text-gray-900 hover:underline">
                   Lihat semua draft
@@ -411,15 +413,15 @@ export default function WelcomePage() {
                     className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-white transition-colors first:rounded-t-xl last:rounded-b-xl"
                   >
                     <div className="min-w-0 space-y-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-white text-gray-800 border border-gray-200">
+                      <div className="flex items-center gap-2.5 flex-wrap">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-white text-gray-700 border border-gray-200">
                           {item.kindLabel}
                         </span>
-                        <span className="text-[11px] text-gray-400">
+                        <span className="text-xs text-gray-500">
                           {formatActivityDate(item.timestamp)}
                         </span>
                       </div>
-                      <h3 className="text-sm font-semibold text-gray-900 truncate">
+                      <h3 className="text-sm font-bold text-gray-900 truncate leading-snug">
                         {item.title}
                       </h3>
                       <p className="text-xs text-gray-500">{item.meta}</p>
@@ -458,12 +460,14 @@ export default function WelcomePage() {
           </section>
         )}
 
-        {/* 5. Panduan Singkat (Otomatis tersembunyi setelah menyelesaikan master pertama) */}
+        {/* 5. Panduan Singkat */}
         {showQuickGuide && (
-          <section aria-label="Panduan singkat" className="space-y-4 pt-2 border-t border-gray-200">
-            <div>
-              <h2 className="text-base font-bold text-gray-900">Panduan Singkat</h2>
-              <p className="text-xs text-gray-500 mt-0.5">
+          <section aria-label="Panduan singkat" className="space-y-4 pt-6 border-t border-gray-200">
+            <div className="space-y-1 max-w-[65ch]">
+              <h2 className="text-lg font-semibold text-gray-900 leading-[1.25]">
+                Panduan Singkat
+              </h2>
+              <p className="text-sm text-gray-600 leading-[1.5]">
                 Empat langkah ringkas untuk menghasilkan file PowerPoint siap presentasi.
               </p>
             </div>
@@ -474,7 +478,7 @@ export default function WelcomePage() {
                 return (
                   <div
                     key={g.num}
-                    className="bg-[#F9FAFB] border border-gray-200 rounded-xl p-4 space-y-2.5"
+                    className="bg-[#F9FAFB] border border-gray-200 rounded-xl p-5 space-y-2.5"
                   >
                     <div className="flex items-center justify-between">
                       <div className="w-8 h-8 rounded-lg bg-white border border-gray-200 flex items-center justify-center text-gray-900">
@@ -484,8 +488,8 @@ export default function WelcomePage() {
                         {g.num}
                       </span>
                     </div>
-                    <h3 className="text-sm font-bold text-gray-900">{g.title}</h3>
-                    <p className="text-xs text-gray-600 leading-relaxed">{g.desc}</p>
+                    <h3 className="text-sm font-semibold text-gray-900">{g.title}</h3>
+                    <p className="text-xs text-gray-600 leading-[1.5]">{g.desc}</p>
                   </div>
                 );
               })}

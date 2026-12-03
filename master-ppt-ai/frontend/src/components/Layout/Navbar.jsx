@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
+import { useNavigationGuard } from '../../hooks/useNavigationGuard';
 import toast from 'react-hot-toast';
 import {
   LayoutDashboard,
@@ -24,15 +25,21 @@ export const NAV_MENU_ITEMS = [
 
 export default function Navbar() {
   const { user, logout } = useAuth();
-  const navigate = useNavigate();
+  const { requestNavigate } = useNavigationGuard();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const handleNav = (e, toPath) => {
+    if (e) e.preventDefault();
+    setMobileOpen(false);
+    requestNavigate(toPath);
+  };
 
   const handleLogout = async () => {
     setMobileOpen(false);
     await logout();
     toast.success('Logout berhasil! Sampai jumpa.');
-    navigate('/');
+    requestNavigate('/');
   };
 
   const isActive = (path) =>
@@ -50,19 +57,20 @@ export default function Navbar() {
   return (
     <header className="fixed top-0 inset-x-0 z-40 h-16 bg-white border-b border-gray-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 h-full flex items-center justify-between gap-4">
-        {/* Kiri: Logo Aplikasi */}
-        <Link
-          to={user ? '/dashboard' : '/'}
-          onClick={() => setMobileOpen(false)}
-          className="flex items-center gap-2.5 shrink-0"
+        {/* Kiri: Logo Aplikasi (selalu mengarah ke / via SPA dengan efek hover halus) */}
+        <a
+          href="/"
+          onClick={(e) => handleNav(e, '/')}
+          title="Kembali ke Beranda"
+          className="group inline-flex items-center gap-2.5 px-2 py-1.5 -ml-2 rounded-lg hover:bg-gray-100 active:scale-[0.98] transition-all cursor-pointer shrink-0"
         >
-          <div className="w-8 h-8 rounded-lg bg-gray-900 flex items-center justify-center text-white">
+          <div className="w-8 h-8 rounded-lg bg-gray-900 flex items-center justify-center text-white group-hover:scale-105 transition-transform">
             <Presentation className="w-4 h-4 text-white" />
           </div>
-          <span className="font-bold text-base sm:text-lg tracking-tight text-gray-900">
+          <span className="font-bold text-base sm:text-lg tracking-tight text-gray-900 group-hover:text-black">
             Master PPT AI
           </span>
-        </Link>
+        </a>
 
         {/* Tengah/Kanan: Menu Horizontal (Layar Lebar lg+) */}
         {user && (
@@ -70,9 +78,10 @@ export default function Navbar() {
             {NAV_MENU_ITEMS.map(({ to, label, icon: Icon }) => {
               const active = isActive(to);
               return (
-                <Link
+                <a
                   key={to}
-                  to={to}
+                  href={to}
+                  onClick={(e) => handleNav(e, to)}
                   className={`h-full inline-flex items-center gap-2 px-3 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${
                     active
                       ? 'border-gray-900 bg-[#F9FAFB] text-gray-900 font-semibold'
@@ -81,7 +90,7 @@ export default function Navbar() {
                 >
                   <Icon className={`w-3.5 h-3.5 ${active ? 'text-gray-900' : 'text-gray-400'}`} />
                   <span>{label}</span>
-                </Link>
+                </a>
               );
             })}
           </nav>
@@ -122,18 +131,20 @@ export default function Navbar() {
             </>
           ) : (
             <div className="flex items-center gap-2.5">
-              <Link
-                to="/login"
+              <a
+                href="/login"
+                onClick={(e) => handleNav(e, '/login')}
                 className="px-3.5 py-2 text-xs sm:text-sm font-medium text-gray-700 hover:text-gray-900 transition-colors"
               >
                 Login
-              </Link>
-              <Link
-                to="/register"
+              </a>
+              <a
+                href="/register"
+                onClick={(e) => handleNav(e, '/register')}
                 className="px-4 py-2 text-xs sm:text-sm font-medium text-white bg-gray-900 hover:bg-gray-800 rounded-lg transition-colors"
               >
                 Daftar
-              </Link>
+              </a>
             </div>
           )}
         </div>
@@ -161,10 +172,10 @@ export default function Navbar() {
               {NAV_MENU_ITEMS.map(({ to, label, icon: Icon }) => {
                 const active = isActive(to);
                 return (
-                  <Link
+                  <a
                     key={to}
-                    to={to}
-                    onClick={() => setMobileOpen(false)}
+                    href={to}
+                    onClick={(e) => handleNav(e, to)}
                     className={`flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm transition-colors ${
                       active
                         ? 'bg-[#F9FAFB] text-gray-900 font-semibold border-l-4 border-gray-900 rounded-l-none'
@@ -173,7 +184,7 @@ export default function Navbar() {
                   >
                     <Icon className={`w-4 h-4 ${active ? 'text-gray-900' : 'text-gray-400'}`} />
                     <span>{label}</span>
-                  </Link>
+                  </a>
                 );
               })}
             </nav>

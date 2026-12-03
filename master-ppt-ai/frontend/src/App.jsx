@@ -1,13 +1,13 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, Link } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './hooks/useAuth';
+import { NavigationGuardProvider } from './hooks/useNavigationGuard';
 import Navbar from './components/Layout/Navbar';
 import Footer from './components/Layout/Footer';
 
 import Home from './pages/Home';
 import LoginPage from './pages/Login';
 import RegisterPage from './pages/Register';
-import WelcomePage from './pages/Welcome';
 import DashboardPage from './pages/Dashboard';
 import DraftsPage from './pages/Drafts';
 import GeneratorPage from './pages/Generator';
@@ -35,114 +35,115 @@ function ProtectedRoute({ children }) {
   return user ? children : <Navigate to="/login" replace />;
 }
 
-// Public only route (redirect to /welcome if already logged in)
+// Public only route (redirect to / if already logged in)
 function PublicRoute({ children }) {
   const { user, loading } = useAuth();
 
   if (loading) return null;
-  return user ? <Navigate to="/welcome" replace /> : children;
+  return user ? <Navigate to="/" replace /> : children;
 }
 
 function AppRoutes() {
   return (
-    <div className="flex flex-col min-h-screen bg-white">
-      <Navbar />
-      <main className="flex-1 pt-16">
-        <Routes>
-          <Route path="/" element={<Home />} />
+    <NavigationGuardProvider>
+      <div className="flex flex-col min-h-screen bg-white">
+        <Navbar />
+        <main className="flex-1 pt-16">
+          <Routes>
+            {/* Beranda sekaligus Halaman Penyambut (adaptif sesuai status login) */}
+            <Route path="/" element={<Home />} />
 
-          <Route
-            path="/login"
-            element={
-              <PublicRoute>
-                <LoginPage />
-              </PublicRoute>
-            }
-          />
+            {/* Alias /welcome mengarah ke beranda / */}
+            <Route path="/welcome" element={<Navigate to="/" replace />} />
 
-          <Route
-            path="/register"
-            element={
-              <PublicRoute>
-                <RegisterPage />
-              </PublicRoute>
-            }
-          />
+            <Route
+              path="/login"
+              element={
+                <PublicRoute>
+                  <LoginPage />
+                </PublicRoute>
+              }
+            />
 
-          <Route
-            path="/welcome"
-            element={
-              <ProtectedRoute>
-                <WelcomePage />
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path="/register"
+              element={
+                <PublicRoute>
+                  <RegisterPage />
+                </PublicRoute>
+              }
+            />
 
-          <Route
-            path="/dashboard"
-            element={
-              <ProtectedRoute>
-                <DashboardPage />
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path="/dashboard"
+              element={
+                <ProtectedRoute>
+                  <DashboardPage />
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path="/drafts"
-            element={
-              <ProtectedRoute>
-                <DraftsPage />
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path="/drafts"
+              element={
+                <ProtectedRoute>
+                  <DraftsPage />
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path="/generator"
-            element={
-              <ProtectedRoute>
-                <GeneratorPage />
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path="/generator"
+              element={
+                <ProtectedRoute>
+                  <GeneratorPage />
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path="/profile"
-            element={
-              <ProtectedRoute>
-                <ProfilePage />
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path="/profile"
+              element={
+                <ProtectedRoute>
+                  <ProfilePage />
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path="/history"
-            element={
-              <ProtectedRoute>
-                <HistoryPage />
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path="/history"
+              element={
+                <ProtectedRoute>
+                  <HistoryPage />
+                </ProtectedRoute>
+              }
+            />
 
-          {/* 404 */}
-          <Route
-            path="*"
-            element={
-              <div className="min-h-[calc(100vh-8rem)] flex items-center justify-center bg-white px-4">
-                <div className="text-center">
-                  <div className="text-7xl font-black text-gray-900 mb-3">404</div>
-                  <h2 className="text-xl font-bold text-gray-900 mb-2">Halaman Tidak Ditemukan</h2>
-                  <p className="text-sm text-gray-500 mb-6">Halaman yang Anda cari tidak tersedia.</p>
-                  <a href="/" className="btn-primary">
-                    Kembali ke Beranda
-                  </a>
+            {/* 404 */}
+            <Route
+              path="*"
+              element={
+                <div className="min-h-[calc(100vh-8rem)] flex items-center justify-center bg-white px-4">
+                  <div className="text-center space-y-3">
+                    <div className="text-7xl font-bold text-gray-900 leading-none">404</div>
+                    <h2 className="text-xl font-semibold text-gray-900">Halaman Tidak Ditemukan</h2>
+                    <p className="text-sm text-gray-500 max-w-sm mx-auto leading-relaxed">
+                      Halaman yang Anda cari tidak tersedia atau telah dipindahkan.
+                    </p>
+                    <div className="pt-2">
+                      <Link to="/" className="btn-primary">
+                        Kembali ke Beranda
+                      </Link>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            }
-          />
-        </Routes>
-      </main>
-      <Footer />
-    </div>
+              }
+            />
+          </Routes>
+        </main>
+        <Footer />
+      </div>
+    </NavigationGuardProvider>
   );
 }
 

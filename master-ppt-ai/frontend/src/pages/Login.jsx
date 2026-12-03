@@ -36,7 +36,7 @@ export default function LoginPage() {
       const res = await login(form.email, form.password);
       if (res.success) {
         toast.success(res.message || 'Login berhasil!');
-        navigate('/dashboard');
+        navigate('/welcome');
       }
     } catch (err) {
       const message = err.response?.data?.message || 'Email atau password tidak sesuai.';

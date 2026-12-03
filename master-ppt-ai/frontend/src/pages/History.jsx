@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import DashboardLayout from '../components/Layout/DashboardLayout';
 import { pptxService } from '../services/pptx';
 import toast from 'react-hot-toast';
 import {
@@ -10,6 +11,7 @@ import {
   Plus,
   Clock,
   Layers,
+  ArrowLeft,
 } from 'lucide-react';
 
 export default function HistoryPage() {
@@ -83,9 +85,20 @@ export default function HistoryPage() {
   });
 
   return (
-    <div className="min-h-screen bg-white">
+    <DashboardLayout>
       {/* Konten Utama */}
       <main className="max-w-6xl mx-auto p-6 md:p-10 space-y-6">
+        {/* Back link */}
+        <div>
+          <Link
+            to="/dashboard"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-gray-900 transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Kembali ke Dashboard</span>
+          </Link>
+        </div>
+
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-gray-200">
           <div>
@@ -252,6 +265,6 @@ export default function HistoryPage() {
           </div>
         )}
       </main>
-    </div>
+    </DashboardLayout>
   );
 }

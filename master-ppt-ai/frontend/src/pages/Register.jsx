@@ -39,7 +39,7 @@ export default function RegisterPage() {
       const res = await register({ name: form.name, email: form.email, password: form.password });
       if (res.success) {
         toast.success('Pendaftaran akun berhasil!');
-        navigate('/dashboard');
+        navigate('/welcome');
       }
     } catch (err) {
       const message = err.response?.data?.message || 'Gagal mendaftar. Silakan coba lagi.';

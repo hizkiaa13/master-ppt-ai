@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import DashboardLayout from '../components/Layout/DashboardLayout';
 import { userService } from '../services/pptx';
 import toast from 'react-hot-toast';
-import { User, Mail, Lock, Eye, EyeOff, Calendar } from 'lucide-react';
+import { User, Mail, Lock, Eye, EyeOff, Calendar, ArrowLeft } from 'lucide-react';
 
 export default function ProfilePage() {
   const { user, updateUser } = useAuth();
@@ -82,9 +84,19 @@ export default function ProfilePage() {
   const initials = user?.name?.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase() || 'U';
 
   return (
-    <div className="min-h-screen bg-white">
+    <DashboardLayout>
       {/* Konten Utama */}
       <main className="max-w-4xl mx-auto p-6 md:p-10 space-y-6">
+        <div>
+          <Link
+            to="/dashboard"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-gray-900 transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Kembali ke Dashboard</span>
+          </Link>
+        </div>
+
         <div className="pb-6 border-b border-gray-200">
           <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
             Pengaturan Profil
@@ -250,6 +262,6 @@ export default function ProfilePage() {
           </div>
         </div>
       </main>
-    </div>
+    </DashboardLayout>
   );
 }

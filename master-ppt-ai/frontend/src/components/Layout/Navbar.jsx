@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import {
   LayoutDashboard,
   Sparkles,
+  BookOpen,
   History,
   User,
   LogOut,
@@ -16,10 +17,13 @@ import {
 
 const navLinks = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/generator', label: 'Buat Master', icon: Sparkles },
-  { to: '/history', label: 'Riwayat', icon: History },
+  { to: '/generator', label: 'Buat Master Baru', icon: Sparkles },
+  { to: '/drafts', label: 'Draft', icon: BookOpen },
+  { to: '/history', label: 'Riwayat Master', icon: History },
   { to: '/profile', label: 'Profil', icon: User },
 ];
+
+const SIDEBAR_ROUTES = ['/dashboard', '/drafts', '/history', '/profile'];
 
 export default function Navbar() {
   const { user, logout } = useAuth();
@@ -35,6 +39,7 @@ export default function Navbar() {
   };
 
   const isActive = (path) => location.pathname === path || location.pathname.startsWith(path + '/');
+  const hasSidebar = SIDEBAR_ROUTES.some((route) => isActive(route));
 
   const initials = user?.name
     ? user.name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase()
@@ -54,8 +59,8 @@ export default function Navbar() {
             </span>
           </Link>
 
-          {/* Desktop Nav */}
-          {user && (
+          {/* Desktop Nav (ditampilkan di halaman tanpa sidebar seperti Generator) */}
+          {user && !hasSidebar && (
             <div className="hidden md:flex items-center gap-1">
               {navLinks.map(({ to, label, icon: Icon }) => (
                 <Link

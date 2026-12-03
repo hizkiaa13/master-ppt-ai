@@ -45,6 +45,7 @@ export const authService = {
     } finally {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
+      localStorage.removeItem('master_ppt_welcome_passed');
     }
   },
 

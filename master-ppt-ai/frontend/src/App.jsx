@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import Navbar from './components/Layout/Navbar';
@@ -35,25 +35,19 @@ function ProtectedRoute({ children }) {
   return user ? children : <Navigate to="/login" replace />;
 }
 
-// Public only route (redirect to /welcome or /dashboard if logged in)
+// Public only route (redirect to /welcome if already logged in)
 function PublicRoute({ children }) {
-  const { user, loading, welcomePassed } = useAuth();
+  const { user, loading } = useAuth();
 
   if (loading) return null;
-  if (user) {
-    return <Navigate to={welcomePassed ? '/dashboard' : '/welcome'} replace />;
-  }
-  return children;
+  return user ? <Navigate to="/welcome" replace /> : children;
 }
 
 function AppRoutes() {
-  const location = useLocation();
-  const isWelcomePage = location.pathname === '/welcome';
-
   return (
-    <div className="flex flex-col min-h-screen">
-      {!isWelcomePage && <Navbar />}
-      <main className="flex-1">
+    <div className="flex flex-col min-h-screen bg-white">
+      <Navbar />
+      <main className="flex-1 pt-16">
         <Routes>
           <Route path="/" element={<Home />} />
 
@@ -147,7 +141,7 @@ function AppRoutes() {
           />
         </Routes>
       </main>
-      {!isWelcomePage && <Footer />}
+      <Footer />
     </div>
   );
 }

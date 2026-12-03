@@ -12,10 +12,9 @@ import {
   Menu,
   X,
   Presentation,
-  ChevronDown,
 } from 'lucide-react';
 
-const navLinks = [
+export const NAV_MENU_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/generator', label: 'Buat Master Baru', icon: Sparkles },
   { to: '/drafts', label: 'Draft', icon: BookOpen },
@@ -23,165 +22,176 @@ const navLinks = [
   { to: '/profile', label: 'Profil', icon: User },
 ];
 
-const SIDEBAR_ROUTES = ['/dashboard', '/drafts', '/history', '/profile'];
-
 export default function Navbar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [userMenuOpen, setUserMenuOpen] = useState(false);
 
   const handleLogout = async () => {
+    setMobileOpen(false);
     await logout();
     toast.success('Logout berhasil! Sampai jumpa.');
     navigate('/');
   };
 
-  const isActive = (path) => location.pathname === path || location.pathname.startsWith(path + '/');
-  const hasSidebar = SIDEBAR_ROUTES.some((route) => isActive(route));
+  const isActive = (path) =>
+    location.pathname === path || location.pathname.startsWith(path + '/');
 
   const initials = user?.name
-    ? user.name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase()
+    ? user.name
+        .split(' ')
+        .map((w) => w[0])
+        .slice(0, 2)
+        .join('')
+        .toUpperCase()
     : 'U';
 
   return (
-    <nav className="sticky top-0 z-50 w-full bg-white border-b border-gray-200">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="flex items-center justify-between h-16">
-          {/* Logo */}
-          <Link to={user ? '/dashboard' : '/'} className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-gray-900 flex items-center justify-center text-white">
-              <Presentation className="w-4 h-4 text-white" />
-            </div>
-            <span className="font-bold text-lg tracking-tight text-gray-900">
-              Master PPT AI
-            </span>
-          </Link>
+    <header className="fixed top-0 inset-x-0 z-40 h-16 bg-white border-b border-gray-200">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-full flex items-center justify-between gap-4">
+        {/* Kiri: Logo Aplikasi */}
+        <Link
+          to={user ? '/dashboard' : '/'}
+          onClick={() => setMobileOpen(false)}
+          className="flex items-center gap-2.5 shrink-0"
+        >
+          <div className="w-8 h-8 rounded-lg bg-gray-900 flex items-center justify-center text-white">
+            <Presentation className="w-4 h-4 text-white" />
+          </div>
+          <span className="font-bold text-base sm:text-lg tracking-tight text-gray-900">
+            Master PPT AI
+          </span>
+        </Link>
 
-          {/* Desktop Nav (ditampilkan di halaman tanpa sidebar seperti Generator) */}
-          {user && !hasSidebar && (
-            <div className="hidden md:flex items-center gap-1">
-              {navLinks.map(({ to, label, icon: Icon }) => (
+        {/* Tengah/Kanan: Menu Horizontal (Layar Lebar lg+) */}
+        {user && (
+          <nav aria-label="Menu navigasi utama" className="hidden lg:flex items-center gap-1 h-full">
+            {NAV_MENU_ITEMS.map(({ to, label, icon: Icon }) => {
+              const active = isActive(to);
+              return (
                 <Link
                   key={to}
                   to={to}
-                  className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-all ${
-                    isActive(to)
-                      ? 'text-gray-900 bg-gray-100 font-semibold'
-                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                  className={`h-full inline-flex items-center gap-2 px-3 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${
+                    active
+                      ? 'border-gray-900 bg-[#F9FAFB] text-gray-900 font-semibold'
+                      : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-50'
                   }`}
                 >
-                  <Icon className="w-4 h-4 text-gray-500" />
-                  {label}
+                  <Icon className={`w-3.5 h-3.5 ${active ? 'text-gray-900' : 'text-gray-400'}`} />
+                  <span>{label}</span>
                 </Link>
-              ))}
-            </div>
-          )}
+              );
+            })}
+          </nav>
+        )}
 
-          {/* Right Side */}
-          <div className="flex items-center gap-3">
-            {user ? (
-              <div className="relative">
-                <button
-                  onClick={() => setUserMenuOpen(!userMenuOpen)}
-                  className="flex items-center gap-2.5 pl-3 pr-2 py-1.5 rounded-lg border border-gray-200 hover:bg-gray-50 transition-colors"
-                >
-                  <div className="w-7 h-7 rounded-full bg-gray-900 flex items-center justify-center text-xs font-semibold text-white">
-                    {initials}
-                  </div>
-                  <div className="hidden sm:block text-left">
-                    <p className="text-xs font-semibold text-gray-900 leading-none">{user.name}</p>
-                    <p className="text-[11px] text-gray-500 mt-0.5 leading-none">{user.email}</p>
-                  </div>
-                  <ChevronDown className={`w-3.5 h-3.5 text-gray-400 transition-transform ${userMenuOpen ? 'rotate-180' : ''}`} />
-                </button>
-
-                {userMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-52 bg-white border border-gray-200 rounded-lg shadow-lg overflow-hidden animate-fade-in z-50">
-                    <div className="p-3 border-b border-gray-100 bg-gray-50">
-                      <p className="font-semibold text-gray-900 text-xs truncate">{user.name}</p>
-                      <p className="text-[11px] text-gray-500 truncate mt-0.5">{user.email}</p>
-                    </div>
-                    <div className="p-1">
-                      <Link
-                        to="/profile"
-                        onClick={() => setUserMenuOpen(false)}
-                        className="flex items-center gap-2 w-full px-3 py-2 text-xs text-gray-700 hover:text-gray-900 hover:bg-gray-50 rounded-md transition-colors"
-                      >
-                        <User className="w-3.5 h-3.5 text-gray-400" />
-                        Edit Profil
-                      </Link>
-                      <button
-                        onClick={() => { setUserMenuOpen(false); handleLogout(); }}
-                        className="flex items-center gap-2 w-full px-3 py-2 text-xs text-red-600 hover:bg-red-50 rounded-md transition-colors"
-                      >
-                        <LogOut className="w-3.5 h-3.5" />
-                        Logout
-                      </button>
-                    </div>
-                  </div>
-                )}
+        {/* Kanan: Nama Pengguna + Logout (Layar Lebar) & Tombol Menu Lipat (Tablet/Ponsel) */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          {user ? (
+            <>
+              <div className="hidden sm:flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#F9FAFB] border border-gray-200">
+                <div className="w-6 h-6 rounded-full bg-gray-900 flex items-center justify-center text-[11px] font-semibold text-white shrink-0">
+                  {initials}
+                </div>
+                <span className="text-xs font-semibold text-gray-900 max-w-[130px] truncate">
+                  {user.name || 'Pengguna'}
+                </span>
               </div>
-            ) : (
-              <div className="flex items-center gap-3">
-                <Link
-                  to="/login"
-                  className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 transition-colors"
-                >
-                  Login
-                </Link>
-                <Link
-                  to="/register"
-                  className="px-4 py-2 text-sm font-medium text-white bg-gray-900 hover:bg-gray-800 rounded-lg transition-colors"
-                >
-                  Daftar
-                </Link>
-              </div>
-            )}
 
-            {/* Mobile menu button */}
-            {user && (
               <button
-                onClick={() => setMobileOpen(!mobileOpen)}
-                className="md:hidden p-2 rounded-lg text-gray-600 hover:text-gray-900 hover:bg-gray-100"
+                type="button"
+                onClick={handleLogout}
+                className="hidden lg:inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-gray-700 hover:text-red-600 hover:bg-red-50 border border-gray-200 rounded-lg transition-colors"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Logout</span>
+              </button>
+
+              {/* Tombol Menu Lipat Tablet & Ponsel */}
+              <button
+                type="button"
+                onClick={() => setMobileOpen((prev) => !prev)}
+                aria-label={mobileOpen ? 'Tutup menu' : 'Buka menu'}
+                aria-expanded={mobileOpen}
+                className="lg:hidden p-2 rounded-lg text-gray-700 hover:text-gray-900 hover:bg-gray-100 border border-gray-200 transition-colors"
               >
                 {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
               </button>
-            )}
-          </div>
+            </>
+          ) : (
+            <div className="flex items-center gap-2.5">
+              <Link
+                to="/login"
+                className="px-3.5 py-2 text-xs sm:text-sm font-medium text-gray-700 hover:text-gray-900 transition-colors"
+              >
+                Login
+              </Link>
+              <Link
+                to="/register"
+                className="px-4 py-2 text-xs sm:text-sm font-medium text-white bg-gray-900 hover:bg-gray-800 rounded-lg transition-colors"
+              >
+                Daftar
+              </Link>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Mobile Menu */}
+      {/* Panel Menu Lipat (Tablet & Ponsel) */}
       {mobileOpen && user && (
-        <div className="md:hidden border-t border-gray-200 bg-white">
-          <div className="p-3 space-y-1">
-            {navLinks.map(({ to, label, icon: Icon }) => (
-              <Link
-                key={to}
-                to={to}
-                onClick={() => setMobileOpen(false)}
-                className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                  isActive(to)
-                    ? 'text-gray-900 bg-gray-100 font-semibold'
-                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-                }`}
+        <div className="lg:hidden fixed top-16 inset-x-0 z-40 bg-white border-b border-gray-200 shadow-lg">
+          <div className="max-w-7xl mx-auto p-4 space-y-2">
+            {/* Info Pengguna di Tablet/Ponsel */}
+            <div className="flex items-center gap-2.5 px-3 py-2.5 bg-[#F9FAFB] border border-gray-200 rounded-lg">
+              <div className="w-8 h-8 rounded-full bg-gray-900 flex items-center justify-center text-xs font-semibold text-white shrink-0">
+                {initials}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold text-gray-900 truncate">
+                  {user.name || 'Pengguna'}
+                </p>
+                <p className="text-[11px] text-gray-500 truncate">{user.email || ''}</p>
+              </div>
+            </div>
+
+            {/* Seluruh Menu Navigasi termasuk Profil */}
+            <nav aria-label="Menu navigasi mobile" className="space-y-1 pt-1">
+              {NAV_MENU_ITEMS.map(({ to, label, icon: Icon }) => {
+                const active = isActive(to);
+                return (
+                  <Link
+                    key={to}
+                    to={to}
+                    onClick={() => setMobileOpen(false)}
+                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm transition-colors ${
+                      active
+                        ? 'bg-[#F9FAFB] text-gray-900 font-semibold border-l-4 border-gray-900 rounded-l-none'
+                        : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50 font-medium'
+                    }`}
+                  >
+                    <Icon className={`w-4 h-4 ${active ? 'text-gray-900' : 'text-gray-400'}`} />
+                    <span>{label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+
+            {/* Tombol Logout */}
+            <div className="pt-2 border-t border-gray-100">
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="flex items-center gap-3 w-full px-3.5 py-2.5 rounded-lg text-sm font-semibold text-red-600 hover:bg-red-50 transition-colors"
               >
-                <Icon className="w-4 h-4 text-gray-400" />
-                {label}
-              </Link>
-            ))}
-            <button
-              onClick={() => { setMobileOpen(false); handleLogout(); }}
-              className="flex items-center gap-3 w-full px-3 py-2 rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 transition-colors"
-            >
-              <LogOut className="w-4 h-4" />
-              Logout
-            </button>
+                <LogOut className="w-4 h-4" />
+                <span>Logout</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
-    </nav>
+    </header>
   );
 }

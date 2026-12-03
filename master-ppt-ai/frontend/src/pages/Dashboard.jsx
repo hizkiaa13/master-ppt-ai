@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import DashboardLayout from '../components/Layout/DashboardLayout';
 import { pptxService } from '../services/pptx';
 import { draftService } from '../services/draft';
 import DraftCard from '../components/Dashboard/DraftCard';
@@ -203,8 +202,8 @@ export default function DashboardPage() {
     sortedHistory.length === 0;
 
   return (
-    <DashboardLayout>
-      <main className="max-w-6xl mx-auto p-6 md:p-10 space-y-10">
+    <div className="min-h-[calc(100vh-4rem)] bg-white">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-10 space-y-10">
         {/* Header Dashboard */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-gray-200">
           <div>
@@ -389,6 +388,6 @@ export default function DashboardPage() {
           </>
         )}
       </main>
-    </DashboardLayout>
+    </div>
   );
 }

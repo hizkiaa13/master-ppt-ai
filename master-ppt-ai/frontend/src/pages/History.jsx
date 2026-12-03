@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import DashboardLayout from '../components/Layout/DashboardLayout';
 import { pptxService } from '../services/pptx';
 import toast from 'react-hot-toast';
 import {
@@ -85,9 +84,9 @@ export default function HistoryPage() {
   });
 
   return (
-    <DashboardLayout>
+    <div className="min-h-[calc(100vh-4rem)] bg-white">
       {/* Konten Utama */}
-      <main className="max-w-6xl mx-auto p-6 md:p-10 space-y-6">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-10 space-y-6">
         {/* Back link */}
         <div>
           <Link
@@ -265,6 +264,6 @@ export default function HistoryPage() {
           </div>
         )}
       </main>
-    </DashboardLayout>
+    </div>
   );
 }

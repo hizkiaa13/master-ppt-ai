@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import DashboardLayout from '../components/Layout/DashboardLayout';
 import DraftCard from '../components/Dashboard/DraftCard';
 import { draftService } from '../services/draft';
 import toast from 'react-hot-toast';
@@ -61,8 +60,8 @@ export default function DraftsPage() {
     .sort((a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0));
 
   return (
-    <DashboardLayout>
-      <main className="max-w-6xl mx-auto p-6 md:p-10 space-y-6">
+    <div className="min-h-[calc(100vh-4rem)] bg-white">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-10 space-y-6">
         {/* Back link */}
         <div>
           <Link
@@ -158,6 +157,6 @@ export default function DraftsPage() {
           </div>
         )}
       </main>
-    </DashboardLayout>
+    </div>
   );
 }

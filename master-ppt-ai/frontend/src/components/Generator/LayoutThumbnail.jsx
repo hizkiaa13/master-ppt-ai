@@ -26,6 +26,7 @@ export default function LayoutThumbnail({
   layoutId = 'three-points',
   logoConfig = null,
   showPageNum = true,
+  slideBackground = null,
   className = '',
 }) {
   const layout = renderLayout(layoutId);
@@ -118,17 +119,46 @@ export default function LayoutThumbnail({
   const isCover = layout.category === 'cover' || layoutId.startsWith('cover-front') || layoutId.startsWith('cover-p');
   const isClosing = layout.category === 'closing' || layoutId.startsWith('cover-back') || layoutId.startsWith('closing-p');
   const isChart = layoutId.includes('chart');
+  const hasBgImage = (isCover || isClosing) && slideBackground?.type === 'image' && slideBackground?.imageDataUri;
+  const bgHex = slideBackground?.color || '#FFFFFF';
+  const focusPos = slideBackground?.focusPosition || 'center';
+  const focusMap = {
+    center: '50% 50%',
+    top: '50% 0%',
+    bottom: '50% 100%',
+    left: '0% 50%',
+    right: '100% 50%',
+  };
 
   return (
-    <div className={`relative w-full aspect-[16/9] rounded-lg overflow-hidden border border-gray-200 bg-white shadow-2xs select-none ${className}`}>
+    <div
+      className={`relative w-full aspect-[16/9] rounded-lg overflow-hidden border border-gray-200 bg-white shadow-2xs select-none ${className}`}
+      style={{ backgroundColor: bgHex }}
+    >
+      {hasBgImage && (
+        <>
+          <img
+            src={slideBackground.imageDataUri}
+            alt=""
+            className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+            style={{ objectPosition: focusMap[focusPos] || '50% 50%' }}
+          />
+          {slideBackground.overlayOpacity > 0 && (
+            <div
+              className="absolute inset-0 bg-black pointer-events-none"
+              style={{ opacity: slideBackground.overlayOpacity }}
+            />
+          )}
+        </>
+      )}
       <svg
         viewBox="0 0 100 56.25"
-        className="w-full h-full block"
+        className="w-full h-full block relative z-10"
         xmlns="http://www.w3.org/2000/svg"
         aria-label={`Sketsa layout ${layout.name || layoutId}`}
       >
-        {/* Background Canvas (Monokrom Putih Studio) */}
-        <rect width="100" height="56.25" fill="#FFFFFF" />
+        {/* Background Canvas (Transparan jika gambar aktif agar foto tampil di bawah) */}
+        <rect width="100" height="56.25" fill={hasBgImage ? 'transparent' : bgHex} />
 
         {/* Logo Marker opsional di sudut */}
         {logoRect && (

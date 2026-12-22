@@ -657,7 +657,7 @@ export function applyLayoutToSlide(slide, newLayoutId, themeConfig = {}) {
       });
     }
 
-    updatedSlide.background = { color: '#FFFFFF', type: 'solid' };
+    updatedSlide.background = slide.background ? { ...slide.background } : { color: '#FFFFFF', type: 'solid' };
     updatedSlide.slideType = 'cover';
     updatedSlide.pointCount = 0;
     updatedSlide.outputLanguage = isEn ? 'en' : 'id';
@@ -721,7 +721,7 @@ export function applyLayoutToSlide(slide, newLayoutId, themeConfig = {}) {
       });
     }
 
-    updatedSlide.background = { color: '#FFFFFF', type: 'solid' };
+    updatedSlide.background = slide.background ? { ...slide.background } : { color: '#FFFFFF', type: 'solid' };
     updatedSlide.slideType = 'closing';
     updatedSlide.pointCount = 0;
     updatedSlide.outputLanguage = isEn ? 'en' : 'id';
@@ -768,7 +768,7 @@ export function applyLayoutToSlide(slide, newLayoutId, themeConfig = {}) {
       });
     });
 
-    updatedSlide.background = { color: '#FFFFFF', type: 'solid' };
+    updatedSlide.background = slide.background?.type === 'solid' ? { ...slide.background } : { color: '#FFFFFF', type: 'solid' };
     updatedSlide.slideType = 'testimonial';
     updatedSlide.pointCount = slots.length;
     updatedSlide.outputLanguage = isEn ? 'en' : 'id';
@@ -809,7 +809,7 @@ export function applyLayoutToSlide(slide, newLayoutId, themeConfig = {}) {
       position: { ...(layoutDef.author || { x: 15, y: 72, w: 70, h: 16, align: 'center' }) },
     });
 
-    updatedSlide.background = { color: '#FFFFFF', type: 'solid' };
+    updatedSlide.background = slide.background?.type === 'solid' ? { ...slide.background } : { color: '#FFFFFF', type: 'solid' };
     updatedSlide.slideType = 'testimonial';
     updatedSlide.pointCount = 1;
     updatedSlide.outputLanguage = isEn ? 'en' : 'id';
@@ -853,7 +853,7 @@ export function applyLayoutToSlide(slide, newLayoutId, themeConfig = {}) {
       });
     });
 
-    updatedSlide.background = { color: '#FFFFFF', type: 'solid' };
+    updatedSlide.background = slide.background?.type === 'solid' ? { ...slide.background } : { color: '#FFFFFF', type: 'solid' };
     updatedSlide.slideType = 'chart';
     updatedSlide.pointCount = slots.length;
     updatedSlide.outputLanguage = isEn ? 'en' : 'id';
@@ -906,7 +906,7 @@ export function applyLayoutToSlide(slide, newLayoutId, themeConfig = {}) {
       position: { ...(layoutDef.chartArea || { x: 47, y: 25, w: 47, h: 63, align: 'center' }) },
     });
 
-    updatedSlide.background = { color: '#FFFFFF', type: 'solid' };
+    updatedSlide.background = slide.background?.type === 'solid' ? { ...slide.background } : { color: '#FFFFFF', type: 'solid' };
     updatedSlide.slideType = 'chart';
     updatedSlide.pointCount = Math.max(1, contentItems.length);
     updatedSlide.outputLanguage = isEn ? 'en' : 'id';
@@ -1031,7 +1031,7 @@ export function applyLayoutToSlide(slide, newLayoutId, themeConfig = {}) {
     });
   }
 
-  updatedSlide.background = { color: '#FFFFFF', type: 'solid' };
+  updatedSlide.background = slide.background?.type === 'solid' ? { ...slide.background } : { color: '#FFFFFF', type: 'solid' };
   updatedSlide.slideType = (newLayoutId === 'table-of-contents' || newLayoutId.startsWith('agenda-')) ? 'agenda' : 'content';
   updatedSlide.pointCount = slots.length;
   updatedSlide.outputLanguage = isEn ? 'en' : 'id';

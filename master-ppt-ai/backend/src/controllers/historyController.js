@@ -1,6 +1,7 @@
 const { randomUUID: uuidv4 } = require('crypto');
 const { supabase } = require('../config/supabase');
 const { generatePPTXBuffer, downloadPPTX, getHistory } = require('./pptxController');
+const { validateSlidesBackgrounds } = require('../utils/backgroundValidator');
 
 /**
  * POST /api/history/save
@@ -32,6 +33,14 @@ async function saveHistory(req, res) {
     const slidesData = (Array.isArray(finalData) && finalData.length > 0)
       ? finalData
       : (Array.isArray(slides) && slides.length > 0 ? slides : []);
+
+    const bgCheck = validateSlidesBackgrounds(slidesData);
+    if (!bgCheck.valid) {
+      return res.status(400).json({
+        success: false,
+        message: bgCheck.error,
+      });
+    }
 
     const effectiveSlideCount = parseInt(slideCount, 10) || slidesData.length || 5;
     const historyId = req.body.historyId || uuidv4();

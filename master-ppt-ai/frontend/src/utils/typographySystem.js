@@ -111,8 +111,9 @@ export function detectTextRole(placeholder) {
 /**
  * Terapkan token tipografi ke sebuah placeholder.
  * Mengembalikan styling object untuk preview CSS dan PPTX props.
+ * Mempertahankan warna teks yang diatur pengguna tanpa mengubah secara diam-diam.
  */
-export function resolvePlaceholderTypography(placeholder, typographyConfig, isDarkBg = false) {
+export function resolvePlaceholderTypography(placeholder, typographyConfig) {
   const cfg = typographyConfig || DEFAULT_TYPOGRAPHY_CONFIG;
   const role = detectTextRole(placeholder);
   const roleCfg = cfg.scale?.[role] || DEFAULT_TYPOGRAPHY_CONFIG.scale[role];
@@ -133,13 +134,9 @@ export function resolvePlaceholderTypography(placeholder, typographyConfig, isDa
     if (placeholder.color) resolvedColor = placeholder.color;
   }
 
-  // Kontras latar belakang gelap jika ada
-  if (isDarkBg) {
-    if (resolvedColor === '#111827' || resolvedColor === '#000000') {
-      resolvedColor = '#FFFFFF';
-    } else if (resolvedColor === '#4B5563') {
-      resolvedColor = '#E5E7EB';
-    }
+  // Override warna eksplisit per placeholder (misal disetujui pengguna via penyesuaian kontras)
+  if (placeholder.customColor) {
+    resolvedColor = placeholder.customColor;
   }
 
   const isBold = resolvedWeight >= 600 || !!placeholder.isBold;

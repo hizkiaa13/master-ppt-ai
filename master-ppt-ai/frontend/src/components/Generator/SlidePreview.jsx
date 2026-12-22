@@ -31,6 +31,7 @@ import AlignmentGuidelines from './AlignmentGuidelines';
 import TextFormattingToolbar from './TextFormattingToolbar';
 import PlaceholderModal from './PlaceholderModal';
 import TypographyPanel from './TypographyPanel';
+import BackgroundPanel from './BackgroundPanel';
 import LayoutThumbnail from './LayoutThumbnail';
 import { LayoutCatalogModal } from './ManualLayoutSelector';
 import toast from 'react-hot-toast';
@@ -44,7 +45,20 @@ import {
 import { isDummyText } from '../../utils/slideContentValidator';
 import { generateTopicDerivedSubtopics } from '../../utils/topicSubtopicsGenerator';
 import { regenerateSlideContent } from '../../services/ai';
-import { computeLogoPercent, doesOverlapLogo, LOGO_POSITIONS, LOGO_SIZES } from './LogoUploader';
+import {
+  computeLogoPercent,
+  computeLogoDimensionsCm,
+  doesOverlapLogo,
+  LOGO_POSITIONS,
+  LOGO_SIZES,
+  SLIDE_WIDTH_CM,
+} from './LogoUploader';
+import {
+  normalizeSlideBackground,
+  isCoverOrClosingLayout,
+  BG_FOCUS_POSITIONS,
+  DEFAULT_SLIDE_BACKGROUND,
+} from '../../utils/backgroundUtils';
 import {
   resolvePlaceholderTypography,
   resolveSpacingConfig,
@@ -99,6 +113,7 @@ export default function SlidePreview({
   const [zoomMode, setZoomMode] = useState('fit'); // 'fit' | '75' | '100'
   const [isFullscreenOpen, setIsFullscreenOpen] = useState(false);
   const [showLayoutCatalogModal, setShowLayoutCatalogModal] = useState(false);
+  const [pendingLayoutChange, setPendingLayoutChange] = useState(null);
 
   const handleInsertPlaceholder = (placeholderText) => {
     const currentSlide = editedSlides[currentSlideIndex];
@@ -136,12 +151,13 @@ export default function SlidePreview({
       // Ensure each placeholder has formatting properties initialized
       const initialized = slides.map((slide) => ({
         ...slide,
+        background: normalizeSlideBackground(slide.background),
         placeholders: (slide.placeholders || []).map((p) => ({
           ...p,
           originalPosition: p.originalPosition || { ...p.position },
           font: p.font || 'Montserrat',
           fontSize: p.fontSize || (p.id?.startsWith('title') ? 36 : 16),
-          color: p.color || (isColorDark(slide.background?.color || '#FFFFFF') ? '#FFFFFF' : '#1F2937'),
+          color: p.color || '#1F2937',
           isBold: p.isBold || false,
           isItalic: p.isItalic || false,
           isUnderline: p.isUnderline || false,
@@ -483,11 +499,14 @@ export default function SlidePreview({
     }
   };
 
-  // Layout preset change - Memetakan ulang posisi poin ke layout baru + AI regeneration jika poin bertambah
-  const handleLayoutChange = async (newLayoutId) => {
+  // Eksekusi penggantian layout setelah melewati pemeriksaan aturan gambar latar cover -> isi
+  const executeLayoutChange = async (newLayoutId, forcedBg = null) => {
     const updated = [...editedSlides];
-    const targetSlide = updated[currentSlideIndex];
+    const targetSlide = { ...(updated[currentSlideIndex] || {}) };
     if (!targetSlide) return;
+    if (forcedBg) {
+      targetSlide.background = forcedBg;
+    }
 
     const currentLayoutDef = renderLayout(targetSlide.layoutId || 'three-points');
     const newLayoutDef = renderLayout(newLayoutId);
@@ -587,15 +606,114 @@ export default function SlidePreview({
     if (onEdit) onEdit(updated);
   };
 
-  // Background color change
-  const handleBackgroundChange = (newColor) => {
+  // Wrapper penggantian layout dengan peringatan jika cover bergambar diubah ke slide isi
+  const handleLayoutChange = async (newLayoutId) => {
+    const targetSlide = editedSlides[currentSlideIndex];
+    if (!targetSlide) return;
+
+    const currentBg = normalizeSlideBackground(targetSlide.background);
+    const wasCover = isCoverOrClosingLayout(
+      targetSlide.layoutId || targetSlide.layout,
+      targetSlide.slideType,
+      layoutDef?.category
+    );
+    const nextLayoutDef = renderLayout(newLayoutId);
+    const willBeCover = isCoverOrClosingLayout(newLayoutId, '', nextLayoutDef?.category);
+
+    if (wasCover && !willBeCover && currentBg.type === 'image' && currentBg.imageDataUri) {
+      setPendingLayoutChange({ newLayoutId });
+      return;
+    }
+
+    await executeLayoutChange(newLayoutId);
+  };
+
+  const handleConfirmRemoveImageAndChangeLayout = async () => {
+    if (!pendingLayoutChange) return;
+    const { newLayoutId } = pendingLayoutChange;
+    setPendingLayoutChange(null);
+    const cleanSolidBg = {
+      ...DEFAULT_SLIDE_BACKGROUND,
+      type: 'solid',
+      color: '#FFFFFF',
+    };
+    await executeLayoutChange(newLayoutId, cleanSolidBg);
+    toast.success('Gambar latar dihapus dan diganti latar putih untuk slide isi.');
+  };
+
+  // Background updater untuk slide aktif
+  const handleUpdateSlideBackground = (nextBg) => {
     const updated = [...editedSlides];
     updated[currentSlideIndex] = {
       ...updated[currentSlideIndex],
-      background: { ...updated[currentSlideIndex].background, color: newColor },
+      background: normalizeSlideBackground(nextBg),
     };
     setEditedSlides(updated);
     if (onEdit) onEdit(updated);
+  };
+
+  // Terapkan warna solid ke seluruh slide isi (bukan cover depan/belakang)
+  const handleApplyColorToAllContentSlides = (hexColor) => {
+    const updated = editedSlides.map((s) => {
+      const lId = s.layoutId || s.layout || '';
+      const lDef = renderLayout(lId);
+      const isCoverSlide = isCoverOrClosingLayout(lId, s.slideType, lDef?.category);
+      if (isCoverSlide) return s;
+      return {
+        ...s,
+        background: {
+          ...DEFAULT_SLIDE_BACKGROUND,
+          type: 'solid',
+          color: hexColor,
+          textBackdrop: Boolean(s.background?.textBackdrop),
+        },
+      };
+    });
+    setEditedSlides(updated);
+    if (onEdit) onEdit(updated);
+  };
+
+  // Terapkan warna teks otomatis saat pengguna menyetujui peringatan kontras
+  const handleApplyContrastTextColor = (recommendedColor) => {
+    const updated = [...editedSlides];
+    const targetSlide = { ...updated[currentSlideIndex] };
+    targetSlide.placeholders = (targetSlide.placeholders || []).map((p) => {
+      if (p.type !== 'text') return p;
+      return {
+        ...p,
+        color: recommendedColor,
+        customColor: recommendedColor,
+      };
+    });
+    updated[currentSlideIndex] = targetSlide;
+    setEditedSlides(updated);
+    if (onEdit) onEdit(updated);
+    toast.success(`Warna teks diubah ke ${recommendedColor === '#FFFFFF' ? 'putih' : 'hitam'}.`);
+  };
+
+  // Tambah lapisan gelap transparan di belakang area teks saat pengguna memilihnya
+  const handleApplyDarkTextBackdrop = () => {
+    const currentBg = normalizeSlideBackground(currentSlide.background);
+    handleUpdateSlideBackground({
+      ...currentBg,
+      textBackdrop: !currentBg.textBackdrop,
+    });
+    toast.success(
+      !currentBg.textBackdrop
+        ? 'Lapisan gelap transparan di belakang teks diaktifkan.'
+        : 'Lapisan gelap transparan di belakang teks dinonaktifkan.'
+    );
+  };
+
+  // Background color change (legacy helper)
+  const handleBackgroundChange = (newColor) => {
+    handleUpdateSlideBackground({
+      ...normalizeSlideBackground(currentSlide.background),
+      type: 'solid',
+      color: newColor,
+      imageDataUri: null,
+      croppedDataUri: null,
+    });
   };
 
   // Reset current slide layout
@@ -749,7 +867,7 @@ export default function SlidePreview({
               ref={canvasRef}
               className="rounded-lg overflow-hidden relative select-none slide-preview-container bg-white flex-shrink-0"
               style={{
-                backgroundColor: currentSlide.background?.color || '#FFFFFF',
+                backgroundColor: normalizeSlideBackground(currentSlide.background).color,
                 width: `${canvasDimensions.width}px`,
                 height: `${canvasDimensions.height}px`,
                 boxShadow: '0 4px 24px rgba(0,0,0,0.08), 0 1px 4px rgba(0,0,0,0.04)',
@@ -761,6 +879,30 @@ export default function SlidePreview({
                 }
               }}
             >
+              {/* Layer 0: Gambar Latar Cover + Lapisan Gelap Transparan (bila aktif pada cover depan/belakang) */}
+              {(() => {
+                const bg = normalizeSlideBackground(currentSlide.background);
+                const allowImg = isCoverOrClosingLayout(currentLayoutId, currentSlide.slideType, layoutDef?.category);
+                if (!allowImg || bg.type !== 'image' || !bg.imageDataUri) return null;
+                const focusCss = BG_FOCUS_POSITIONS.find((p) => p.id === bg.focusPosition)?.objectPosition || '50% 50%';
+                return (
+                  <>
+                    <img
+                      src={bg.imageDataUri}
+                      alt="Latar Cover"
+                      className="absolute inset-0 w-full h-full object-cover pointer-events-none z-0"
+                      style={{ objectPosition: focusCss }}
+                      draggable={false}
+                    />
+                    {bg.overlayOpacity > 0 && (
+                      <div
+                        className="absolute inset-0 bg-black pointer-events-none z-0"
+                        style={{ opacity: bg.overlayOpacity }}
+                      />
+                    )}
+                  </>
+                );
+              })()}
               {/* Subtle Loading Indicator saat regenerasi sub-bab */}
               {isRegeneratingLayout && (
                 <div className="absolute top-3 right-3 z-30 bg-white/95 backdrop-blur-xs border border-gray-300 rounded-full px-3 py-1 shadow-sm flex items-center gap-2 pointer-events-none animate-pulse">
@@ -779,14 +921,16 @@ export default function SlidePreview({
                 />
               )}
 
-              {/* Global Presentation Logo */}
+              {/* Global Presentation Logo (selalu di atas gambar latar & teks) */}
               {logoConfig?.enabled && logoConfig?.dataUri && (() => {
                 const logoPct = computeLogoPercent(logoConfig);
                 if (!logoPct) return null;
                 return (
                   <div
                     key="global-slide-logo"
-                    className="absolute pointer-events-none select-none z-10 flex items-center justify-center"
+                    className={`absolute pointer-events-none select-none z-20 flex items-center justify-center ${
+                      logoConfig.backdropFrame ? 'bg-white border border-gray-200 rounded shadow-2xs p-0.5' : ''
+                    }`}
                     style={{
                       left: `${logoPct.x}%`,
                       top: `${logoPct.y}%`,
@@ -808,6 +952,7 @@ export default function SlidePreview({
               {/* Placeholders rendered with Rnd (Tinggi kartu di baris yang sama disetarakan) */}
               {(() => {
                 const spacing = resolveSpacingConfig(typographyConfig);
+                const slideBg = normalizeSlideBackground(currentSlide.background);
                 const displayPlaceholders = equalizePointCardHeights(
                   currentSlide.placeholders || [],
                   typographyConfig,
@@ -820,8 +965,8 @@ export default function SlidePreview({
                   const isText = placeholder.type === 'text';
                   const isSelected = selectedElementId === placeholder.id;
 
-                  // Resolve typography token from global typographyConfig
-                  const typo = resolvePlaceholderTypography(placeholder, typographyConfig, isDarkBg);
+                  // Resolve typography token without mutating user's text colors silently
+                  const typo = resolvePlaceholderTypography(placeholder, typographyConfig);
                   const textColor = typo.color;
 
                   const cW = canvasDimensions.width || 960;
@@ -843,9 +988,15 @@ export default function SlidePreview({
                   const pixelW = Math.max(50, Math.round(pctW * cW));
                   const pixelH = Math.max(26, Math.round(pctH * cH));
 
+                  const isCoverOrClosingSlide = isCoverOrClosingLayout(
+                    currentLayoutId,
+                    currentSlide.slideType,
+                    layoutDef?.category
+                  );
+
                   const isPointCard =
                     placeholder.id?.startsWith('point-') &&
-                    !isDarkBg &&
+                    !isCoverOrClosingSlide &&
                     currentSlide.layoutId !== 'table-of-contents';
 
                   return (
@@ -929,12 +1080,14 @@ export default function SlidePreview({
                               className={`w-full h-full flex flex-col justify-start text-left transition-all ${
                                 isPointCard
                                   ? 'bg-white rounded-lg border border-gray-200 shadow-xs'
+                                  : slideBg.textBackdrop && (placeholder.content || '').trim()
+                                  ? 'rounded-lg bg-gray-900/75 backdrop-blur-[1px]'
                                   : currentSlide.layoutId === 'table-of-contents'
                                   ? 'border-b border-gray-200 pb-2 justify-end'
                                   : ''
                               }`}
                               style={{
-                                padding: isPointCard ? `${spacing.cardPadding}px` : '4px',
+                                padding: isPointCard ? `${spacing.cardPadding}px` : slideBg.textBackdrop ? '8px 10px' : '4px',
                                 overflow: 'hidden',
                               }}
                             >
@@ -1269,6 +1422,7 @@ export default function SlidePreview({
                 <LayoutThumbnail
                   layoutId={currentLayoutId}
                   logoConfig={logoConfig}
+                  slideBackground={currentSlide.background}
                   showPageNum={currentSlideIndex !== 0 && currentSlideIndex !== editedSlides.length - 1}
                 />
                 <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors flex items-center justify-center">
@@ -1361,7 +1515,18 @@ export default function SlidePreview({
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="text-[11px] font-medium text-gray-900 truncate">{logoConfig.originalName || 'Logo'}</p>
-                      <p className="text-[9px] text-gray-400">{logoConfig.size || 'medium'} • {logoConfig.position || 'top-right'}</p>
+                      <p className="text-[9px] text-gray-500">
+                        {(() => {
+                          const dims = computeLogoDimensionsCm(logoConfig);
+                          const posLabel =
+                            LOGO_POSITIONS.find((p) => p.id === (logoConfig.position || 'top-right'))?.label ||
+                            logoConfig.position ||
+                            'Kanan Atas';
+                          return dims
+                            ? `${dims.cmW.toFixed(1).replace('.', ',')} × ${dims.cmH.toFixed(1).replace('.', ',')} cm · ${posLabel}`
+                            : posLabel;
+                        })()}
+                      </p>
                     </div>
                     <button
                       type="button"
@@ -1398,10 +1563,14 @@ export default function SlidePreview({
                     </div>
                   </div>
 
-                  {/* Fast size toggle */}
+                  {/* Fast size toggle (dalam sentimeter, grid 2 kolom di ponsel) */}
                   <div>
-                    <label className="block text-[9px] font-semibold text-gray-500 mb-1">Ukuran:</label>
-                    <div className="flex gap-1">
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-[9px] font-semibold text-gray-500">
+                        Ukuran (slide {SLIDE_WIDTH_CM.toFixed(2).replace('.', ',')} cm):
+                      </label>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-1">
                       {LOGO_SIZES.map((sz) => {
                         const isActive = (logoConfig.size || 'medium') === sz.id;
                         return (
@@ -1409,18 +1578,48 @@ export default function SlidePreview({
                             key={sz.id}
                             type="button"
                             onClick={() => onLogoChange && onLogoChange({ ...logoConfig, size: sz.id })}
-                            className={`flex-1 py-1 text-[9px] rounded border font-medium transition-colors ${
+                            title={`${sz.label} (${sz.cmLabel}) — ${sz.hint}`}
+                            className={`py-1.5 px-1.5 rounded border text-left transition-colors ${
                               isActive
                                 ? 'bg-gray-900 text-white border-gray-900'
-                                : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-100'
+                                : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-100'
                             }`}
                           >
-                            {sz.label}
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="text-[10px] font-semibold leading-tight">{sz.label}</span>
+                              {sz.recommended && (
+                                <span
+                                  className={`text-[7px] px-1 py-0.2 rounded font-bold ${
+                                    isActive ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-700'
+                                  }`}
+                                >
+                                  Disarankan
+                                </span>
+                              )}
+                            </div>
+                            <div className={`text-[9px] font-mono ${isActive ? 'text-gray-200' : 'text-gray-500'}`}>
+                              {sz.cmLabel}
+                            </div>
                           </button>
                         );
                       })}
                     </div>
                   </div>
+
+                  {/* Opsi bingkai tipis / latar putih logo (nonaktif secara default) */}
+                  <label className="flex items-center gap-2 pt-1 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(logoConfig.backdropFrame)}
+                      onChange={(e) =>
+                        onLogoChange && onLogoChange({ ...logoConfig, backdropFrame: e.target.checked })
+                      }
+                      className="rounded border-gray-300 text-gray-900 focus:ring-gray-900"
+                    />
+                    <span className="text-[10px] text-gray-600">
+                      Tambah latar putih & bingkai tipis di belakang logo
+                    </span>
+                  </label>
                 </div>
               ) : (
                 <div className="text-center p-3 rounded-lg border border-dashed border-gray-300 bg-gray-50">
@@ -1471,6 +1670,19 @@ export default function SlidePreview({
             </div>
           </div>
 
+          {/* Panel Pengaturan Latar Belakang (Warna Solid / Gambar Cover) */}
+          <BackgroundPanel
+            currentSlide={currentSlide}
+            currentSlideIndex={currentSlideIndex}
+            totalSlides={editedSlides.length}
+            layoutDef={layoutDef}
+            typographyConfig={typographyConfig}
+            onUpdateSlideBackground={handleUpdateSlideBackground}
+            onApplyColorToAllContentSlides={handleApplyColorToAllContentSlides}
+            onApplyContrastTextColor={handleApplyContrastTextColor}
+            onApplyDarkTextBackdrop={handleApplyDarkTextBackdrop}
+          />
+
           {/* Panel Tipografi Konsisten (Otomatis & Manual) */}
           <TypographyPanel
             typographyConfig={typographyConfig}
@@ -1505,6 +1717,12 @@ export default function SlidePreview({
                   return false;
                 })();
 
+                const thumbBg = normalizeSlideBackground(slide.background);
+                const thumbIsImage =
+                  thumbBg.type === 'image' &&
+                  thumbBg.imageDataUri &&
+                  isCoverOrClosingLayout(slide.layoutId || slide.layout, slide.slideType);
+
                 return (
                   <div
                     key={`thumb-vert-${index}`}
@@ -1516,10 +1734,26 @@ export default function SlidePreview({
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className={`w-6 h-6 rounded flex items-center justify-center font-mono text-[11px] font-bold ${
-                        isCurrent ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-700'
-                      }`}>
+                      <span
+                        className={`w-6 h-6 rounded flex items-center justify-center font-mono text-[11px] font-bold shrink-0 ${
+                          isCurrent ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-700'
+                        }`}
+                      >
                         #{index + 1}
+                      </span>
+                      {/* Mini thumbnail latar slide */}
+                      <span
+                        className="w-7 h-4 rounded-xs border border-gray-300 shrink-0 overflow-hidden bg-white"
+                        style={{ backgroundColor: thumbBg.color || '#FFFFFF' }}
+                        title={thumbIsImage ? 'Latar Gambar Cover' : `Warna Latar: ${thumbBg.color}`}
+                      >
+                        {thumbIsImage && (
+                          <img
+                            src={thumbBg.imageDataUri}
+                            alt=""
+                            className="w-full h-full object-cover"
+                          />
+                        )}
                       </span>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
@@ -1662,16 +1896,48 @@ export default function SlidePreview({
             <div
               className="aspect-[16/9] w-full max-w-[92vw] max-h-[80vh] rounded-xl overflow-hidden relative shadow-2xl border border-white/20 bg-white"
               style={{
-                backgroundColor: currentSlide.background?.color || '#FFFFFF',
+                backgroundColor: normalizeSlideBackground(currentSlide.background).color || '#FFFFFF',
               }}
             >
+              {/* Layer 0: Cover image background + dark overlay in fullscreen */}
+              {(() => {
+                const fsBg = normalizeSlideBackground(currentSlide.background);
+                const allowImg = isCoverOrClosingLayout(
+                  currentLayoutId,
+                  currentSlide.slideType,
+                  layoutDef?.category
+                );
+                if (!allowImg || fsBg.type !== 'image' || !fsBg.imageDataUri) return null;
+                const focusCss =
+                  BG_FOCUS_POSITIONS.find((p) => p.id === fsBg.focusPosition)?.objectPosition || '50% 50%';
+                return (
+                  <>
+                    <img
+                      src={fsBg.imageDataUri}
+                      alt="Latar Cover"
+                      className="absolute inset-0 w-full h-full object-cover pointer-events-none z-0"
+                      style={{ objectPosition: focusCss }}
+                      draggable={false}
+                    />
+                    {fsBg.overlayOpacity > 0 && (
+                      <div
+                        className="absolute inset-0 bg-black pointer-events-none z-0"
+                        style={{ opacity: fsBg.overlayOpacity }}
+                      />
+                    )}
+                  </>
+                );
+              })()}
+
               {/* Logo in fullscreen */}
               {logoConfig?.enabled && logoConfig?.dataUri && (() => {
                 const logoPct = computeLogoPercent(logoConfig);
                 if (!logoPct) return null;
                 return (
                   <div
-                    className="absolute pointer-events-none select-none z-10 flex items-center justify-center"
+                    className={`absolute pointer-events-none select-none z-20 flex items-center justify-center ${
+                      logoConfig.backdropFrame ? 'bg-white border border-gray-200 rounded shadow-2xs p-0.5' : ''
+                    }`}
                     style={{
                       left: `${logoPct.x}%`,
                       top: `${logoPct.y}%`,
@@ -1687,6 +1953,12 @@ export default function SlidePreview({
               {/* Placeholders in fullscreen */}
               {(() => {
                 const spacing = resolveSpacingConfig(typographyConfig);
+                const fsSlideBg = normalizeSlideBackground(currentSlide.background);
+                const fsIsCoverOrClosing = isCoverOrClosingLayout(
+                  currentLayoutId,
+                  currentSlide.slideType,
+                  layoutDef?.category
+                );
                 const displayPlaceholders = equalizePointCardHeights(
                   currentSlide.placeholders || [],
                   typographyConfig,
@@ -1696,10 +1968,10 @@ export default function SlidePreview({
                 );
                 return displayPlaceholders.map((placeholder, idx) => {
                   const isText = placeholder.type === 'text';
-                  const typo = resolvePlaceholderTypography(placeholder, typographyConfig, isDarkBg);
+                  const typo = resolvePlaceholderTypography(placeholder, typographyConfig);
                   const isPointCard =
                     placeholder.id?.startsWith('point-') &&
-                    !isDarkBg &&
+                    !fsIsCoverOrClosing &&
                     currentSlide.layoutId !== 'table-of-contents';
 
                   const rawX = parseFloat(placeholder.position?.x) || 0;
@@ -1715,7 +1987,7 @@ export default function SlidePreview({
                   return (
                     <div
                       key={`fullscreen-elem-${placeholder.id}-${idx}`}
-                      className="absolute"
+                      className="absolute z-10"
                       style={{
                         left: `${pctX}%`,
                         top: `${pctY}%`,
@@ -1729,6 +2001,8 @@ export default function SlidePreview({
                           className={`w-full h-full flex flex-col justify-start text-left ${
                             isPointCard
                               ? 'bg-white rounded-lg border border-gray-200 shadow-sm p-4'
+                              : fsSlideBg.textBackdrop && (placeholder.content || '').trim()
+                              ? 'rounded-lg bg-gray-900/75 p-2.5'
                               : currentSlide.layoutId === 'table-of-contents'
                               ? 'border-b border-gray-200 pb-2 justify-end'
                               : 'p-1'
@@ -1844,6 +2118,50 @@ export default function SlidePreview({
                 #{idx + 1}
               </button>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* Modal Peringatan Penggantian Layout (Cover bergambar -> Slide isi) */}
+      {pendingLayoutChange && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in"
+          onClick={() => setPendingLayoutChange(null)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-gray-200 shadow-xl max-w-md w-full p-5 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-sm font-bold text-gray-900">
+                  Hapus Gambar Latar Cover?
+                </h3>
+                <p className="text-xs text-gray-600 leading-relaxed">
+                  Gambar latar hanya tersedia untuk cover depan dan cover belakang. Jika slide ini diubah menjadi slide isi, gambar latar yang aktif akan dihapus dan diganti latar warna solid putih.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100">
+              <button
+                type="button"
+                onClick={() => setPendingLayoutChange(null)}
+                className="px-3.5 py-2 text-xs font-semibold text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+              >
+                Batalkan
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmRemoveImageAndChangeLayout}
+                className="px-3.5 py-2 text-xs font-semibold text-white bg-gray-900 rounded-lg hover:bg-gray-800 transition-colors"
+              >
+                Hapus Gambar & Ganti Layout
+              </button>
+            </div>
           </div>
         </div>
       )}

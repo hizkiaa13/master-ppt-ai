@@ -1,5 +1,6 @@
 const { randomUUID: uuidv4 } = require('crypto');
 const { supabase } = require('../config/supabase');
+const { validateSlidesBackgrounds } = require('../utils/backgroundValidator');
 
 /**
  * Parse JSON safely from text column
@@ -60,6 +61,11 @@ async function createDraft(req, res) {
   } = req.body;
 
   try {
+    const bgCheck = validateSlidesBackgrounds(editedSlides || generatedSlides || []);
+    if (!bgCheck.valid) {
+      return res.status(400).json({ success: false, message: bgCheck.error });
+    }
+
     // Enforce max 10 drafts per user (clean up oldest in_progress if over limit)
     const { count } = await supabase
       .from('drafts')
@@ -201,6 +207,11 @@ async function updateDraft(req, res) {
   } = req.body;
 
   try {
+    const bgCheck = validateSlidesBackgrounds(editedSlides || generatedSlides || []);
+    if (!bgCheck.valid) {
+      return res.status(400).json({ success: false, message: bgCheck.error });
+    }
+
     const { data: existing } = await supabase
       .from('drafts')
       .select('id')
@@ -312,6 +323,11 @@ async function deleteDraft(req, res) {
   const userId = req.userId;
   const { id } = req.params;
   try {
+    const bgCheck = validateSlidesBackgrounds(editedSlides || generatedSlides || []);
+    if (!bgCheck.valid) {
+      return res.status(400).json({ success: false, message: bgCheck.error });
+    }
+
     const { data: existing } = await supabase
       .from('drafts')
       .select('id')

@@ -937,21 +937,41 @@ export default function Generator() {
         <div className="space-y-6 animate-fade-in max-w-[500px] mx-auto">
           <div className="bg-white p-6 sm:p-8 rounded-2xl border border-gray-200 shadow-sm text-center space-y-5">
             {/* Thumbnail Preview Slide 1 */}
-            <div className="w-full aspect-[16/9] bg-gray-50 rounded-xl border border-gray-200 p-4 flex flex-col justify-center items-center text-center shadow-xs">
-              <span className="text-[10px] uppercase font-mono tracking-wider text-gray-400 font-bold mb-1">
-                Slide 1 (Cover Depan)
-              </span>
-              <h3 className="text-sm sm:text-base font-bold text-gray-900 line-clamp-2 px-2">
-                {formData.customTitle || slides[0]?.title || 'Judul Presentasi'}
-              </h3>
-              {slides[0]?.subtitle && (
-                <p className="text-[11px] text-gray-500 mt-1 line-clamp-1 px-4">
-                  {slides[0]?.subtitle}
-                </p>
+            <div
+              className="w-full aspect-[16/9] bg-gray-50 rounded-xl border border-gray-200 p-4 flex flex-col justify-center items-center text-center shadow-xs relative overflow-hidden"
+              style={{ backgroundColor: slides[0]?.background?.color || '#F9FAFB' }}
+            >
+              {slides[0]?.background?.type === 'image' && slides[0]?.background?.imageDataUri && (
+                <>
+                  <img
+                    src={slides[0].background.imageDataUri}
+                    alt=""
+                    className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+                  />
+                  {slides[0].background.overlayOpacity > 0 && (
+                    <div
+                      className="absolute inset-0 bg-black pointer-events-none"
+                      style={{ opacity: slides[0].background.overlayOpacity }}
+                    />
+                  )}
+                </>
               )}
-              <span className="text-[10px] text-gray-400 mt-2 font-medium">
-                ⚪ Base Master (Hitam & Putih)
-              </span>
+              <div className="relative z-10 flex flex-col items-center">
+                <span className={`text-[10px] uppercase font-mono tracking-wider font-bold mb-1 ${slides[0]?.background?.type === 'image' ? 'text-white/80' : 'text-gray-400'}`}>
+                  Slide 1 (Cover Depan)
+                </span>
+                <h3 className={`text-sm sm:text-base font-bold line-clamp-2 px-2 ${slides[0]?.background?.type === 'image' ? 'text-white' : 'text-gray-900'}`}>
+                  {formData.customTitle || slides[0]?.title || 'Judul Presentasi'}
+                </h3>
+                {slides[0]?.subtitle && (
+                  <p className={`text-[11px] mt-1 line-clamp-1 px-4 ${slides[0]?.background?.type === 'image' ? 'text-white/80' : 'text-gray-500'}`}>
+                    {slides[0]?.subtitle}
+                  </p>
+                )}
+                <span className={`text-[10px] mt-2 font-medium ${slides[0]?.background?.type === 'image' ? 'text-white/75' : 'text-gray-400'}`}>
+                  ⚪ Base Master (Hitam &amp; Putih)
+                </span>
+              </div>
             </div>
 
             <div className="space-y-1">

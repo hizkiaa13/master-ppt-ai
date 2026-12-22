@@ -2,6 +2,7 @@ const { randomUUID: uuidv4 } = require('crypto');
 const PptxGenJS = require('pptxgenjs');
 const { supabase } = require('../config/supabase');
 const { FONT_PAIRINGS } = require('../utils/textToolkit');
+const { isCoverOrClosingSlide } = require('../utils/backgroundValidator');
 
 /**
  * Convert hex color to 6-char string (no #) for PptxGenJS
@@ -12,37 +13,44 @@ function hexToRgb(hex) {
 }
 
 /**
- * Helper to compute logo bounding box in inches
+ * Helper to compute logo bounding box in inches (10 x 5.625 in = 33.87 x 19.05 cm)
+ * Kecil: 2,5 cm (~0,98 in), Sedang: 3,8 cm (~1,50 in), Besar: 5,0 cm (~1,97 in)
  */
 function computeBackendLogoBounds(logoConfig) {
   if (!logoConfig || !logoConfig.enabled) return null;
-  const sizes = {
-    small:  { maxW: 0.8, maxH: 0.45 },
-    medium: { maxW: 1.2, maxH: 0.65 },
-    large:  { maxW: 1.8, maxH: 1.0  },
+  const CM_PER_INCH = 2.54;
+  const widthCmMap = {
+    small: 2.5,
+    medium: 3.8,
+    large: 5.0,
   };
-  const sizeDef = sizes[logoConfig.size] || sizes.medium;
+  const widthCm = widthCmMap[logoConfig.size] || widthCmMap.medium;
   const naturalWidth = logoConfig.naturalWidth || 200;
   const naturalHeight = logoConfig.naturalHeight || 100;
   const aspectRatio = naturalWidth / naturalHeight;
 
-  let w = sizeDef.maxW;
+  let w = widthCm / CM_PER_INCH;
   let h = w / aspectRatio;
-  if (h > sizeDef.maxH) {
-    h = sizeDef.maxH;
+  const maxHeightIn = 5.625 * 0.15; // Maks 15% tinggi slide untuk logo tegak/persegi
+  if (aspectRatio <= 1.15 && h > maxHeightIn) {
+    h = maxHeightIn;
+    w = h * aspectRatio;
+  } else if (h > 5.625 * 0.22) {
+    h = 5.625 * 0.22;
     w = h * aspectRatio;
   }
 
   const margin = 0.25;
   const position = logoConfig.position || 'top-right';
-  let x, y;
-  if (position.includes('left')) x = margin;
-  else x = 10 - margin - w;
+  const x = position.includes('left') ? margin : 10 - margin - w;
+  const y = position.includes('top') ? margin : 5.625 - margin - h;
 
-  if (position.includes('top')) y = margin;
-  else y = 5.625 - margin - h;
-
-  return { x, y, w, h };
+  return {
+    x: Number(x.toFixed(4)),
+    y: Number(y.toFixed(4)),
+    w: Number(w.toFixed(4)),
+    h: Number(h.toFixed(4)),
+  };
 }
 
 /**
@@ -178,36 +186,46 @@ async function generatePPTXBuffer(slides, title, options = {}) {
   const logoConfig = options.logoConfig || null;
   const typographyConfig = options.typographyConfig || null;
 
-  slides.forEach((slideData) => {
+  slides.forEach((slideData, sIdx) => {
     const slide = pres.addSlide();
-
-    // 1. Background selalu putih murni (#FFFFFF)
-    slide.background = { color: 'FFFFFF' };
-
-    // 1.5. Render Logo Presentasi Global jika ada
-    if (logoConfig && logoConfig.enabled && logoConfig.dataUri) {
-      try {
-        const bounds = computeBackendLogoBounds(logoConfig);
-        if (bounds) {
-          slide.addImage({
-            data: logoConfig.dataUri,
-            x: bounds.x,
-            y: bounds.y,
-            w: bounds.w,
-            h: bounds.h,
-            sizing: { type: 'contain', w: bounds.w, h: bounds.h },
-          });
-        }
-      } catch (err) {
-        console.warn('Backend PPTX logo embed warning:', err.message);
-      }
-    }
-
-    // 2. Render Placeholders (Tinggi kartu di baris yang sama disetarakan)
     const layoutId = slideData.layoutId || slideData.layout || 'three-points';
     const isCover = layoutId.startsWith('cover-') || slideData.slideType === 'cover';
     const isClosing = layoutId.startsWith('cover-back') || layoutId.startsWith('closing-') || slideData.slideType === 'closing';
+    const allowBgImage = isCoverOrClosingSlide(slideData, sIdx, slides.length);
+    const bg = slideData.background || { type: 'solid', color: '#FFFFFF' };
 
+    // 1. Latar Belakang Slide (Solid atau Gambar Cover Tertanam)
+    if (allowBgImage && bg.type === 'image' && (bg.croppedDataUri || bg.imageDataUri)) {
+      slide.background = { color: hexToRgb(bg.color || '111827') };
+      try {
+        slide.addImage({
+          data: bg.croppedDataUri || bg.imageDataUri,
+          x: 0,
+          y: 0,
+          w: 10,
+          h: 5.625,
+          sizing: bg.croppedDataUri ? undefined : { type: 'cover', x: 0, y: 0, w: 10, h: 5.625 },
+        });
+        const overlayOpacity = typeof bg.overlayOpacity === 'number' ? bg.overlayOpacity : 0;
+        if (overlayOpacity > 0) {
+          const pptxTransparency = Math.max(0, Math.min(100, Math.round((1 - overlayOpacity) * 100)));
+          slide.addShape(pres.ShapeType.rect, {
+            x: 0,
+            y: 0,
+            w: 10,
+            h: 5.625,
+            fill: { color: '000000', transparency: pptxTransparency },
+            line: { transparency: 100 },
+          });
+        }
+      } catch (bgErr) {
+        console.warn('Backend PPTX background image warning:', bgErr.message);
+      }
+    } else {
+      slide.background = { color: hexToRgb(bg.color || 'FFFFFF') };
+    }
+
+    // 2. Render Placeholders (Tinggi kartu di baris yang sama disetarakan)
     const displayPlaceholders = equalizePointCardHeights(
       slideData.placeholders || [],
       typographyConfig,
@@ -244,6 +262,16 @@ async function generatePPTXBuffer(slides, title, options = {}) {
           line: { color: 'E5E7EB', width: 1 },
           rectRadius: 0.08,
         });
+      } else if (bg.textBackdrop && placeholder.type === 'text' && (placeholder.content || '').trim()) {
+        slide.addShape(pres.ShapeType.roundRect, {
+          x: Math.max(0, x - 0.06),
+          y: Math.max(0, y - 0.04),
+          w: w + 0.12,
+          h: h + 0.08,
+          fill: { color: '111827', transparency: 28 },
+          line: { transparency: 100 },
+          rectRadius: 0.08,
+        });
       }
 
       if (placeholder.type === 'text') {
@@ -272,7 +300,8 @@ async function generatePPTXBuffer(slides, title, options = {}) {
           if (roleScale?.lineHeight) resolvedLineHeight = roleScale.lineHeight;
         }
 
-        if (placeholder.color) resolvedColor = hexToRgb(placeholder.color);
+        if (placeholder.customColor) resolvedColor = hexToRgb(placeholder.customColor);
+        else if (placeholder.color) resolvedColor = hexToRgb(placeholder.color);
 
         const textColor = resolvedColor;
         const align = placeholder.align || (isCover && !slideData.layoutId?.includes('editorial') ? 'center' : 'left');
@@ -324,6 +353,36 @@ async function generatePPTXBuffer(slides, title, options = {}) {
         });
       }
     });
+
+    // 3. Render Logo Presentasi Global di lapisan paling atas (di atas latar & teks)
+    if (logoConfig && logoConfig.enabled && logoConfig.dataUri) {
+      try {
+        const bounds = computeBackendLogoBounds(logoConfig);
+        if (bounds) {
+          if (logoConfig.backdropFrame) {
+            slide.addShape(pres.ShapeType.roundRect, {
+              x: Math.max(0, bounds.x - 0.06),
+              y: Math.max(0, bounds.y - 0.06),
+              w: bounds.w + 0.12,
+              h: bounds.h + 0.12,
+              fill: { color: 'FFFFFF' },
+              line: { color: 'E5E7EB', width: 0.75 },
+              rectRadius: 0.05,
+            });
+          }
+          slide.addImage({
+            data: logoConfig.dataUri,
+            x: bounds.x,
+            y: bounds.y,
+            w: bounds.w,
+            h: bounds.h,
+            sizing: { type: 'contain', w: bounds.w, h: bounds.h },
+          });
+        }
+      } catch (err) {
+        console.warn('Backend PPTX logo embed warning:', err.message);
+      }
+    }
   });
 
   const buffer = await pres.write({ outputType: 'nodebuffer' });

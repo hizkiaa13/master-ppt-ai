@@ -7,6 +7,8 @@ CREATE TABLE IF NOT EXISTS ppt_users (
   email TEXT UNIQUE NOT NULL,
   password_hash TEXT NOT NULL,
   name TEXT NOT NULL,
+  role VARCHAR(20) NOT NULL DEFAULT 'user',
+  last_login_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -106,3 +108,24 @@ ALTER TABLE master_histories ADD COLUMN IF NOT EXISTS layout_selections JSONB;
 ALTER TABLE master_histories ADD COLUMN IF NOT EXISTS title TEXT;
 ALTER TABLE master_histories ADD COLUMN IF NOT EXISTS slide_count INTEGER;
 ALTER TABLE master_histories ADD COLUMN IF NOT EXISTS final_data TEXT;
+
+-- Migration: Peran admin, aktivitas login, dan log akses admin
+ALTER TABLE ppt_users ADD COLUMN IF NOT EXISTS role VARCHAR(20) NOT NULL DEFAULT 'user';
+ALTER TABLE ppt_users ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS idx_ppt_users_role ON ppt_users(role);
+
+CREATE TABLE IF NOT EXISTS admin_access_logs (
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
+  admin_id TEXT REFERENCES ppt_users(id) ON DELETE SET NULL,
+  admin_email TEXT NOT NULL,
+  method VARCHAR(10) NOT NULL,
+  endpoint TEXT NOT NULL,
+  status_code INTEGER DEFAULT 200,
+  detail TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_admin_access_logs_created_at ON admin_access_logs(created_at DESC);
+ALTER TABLE admin_access_logs ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS admin_access_logs_all ON admin_access_logs;
+CREATE POLICY admin_access_logs_all ON admin_access_logs FOR ALL USING (true) WITH CHECK (true);

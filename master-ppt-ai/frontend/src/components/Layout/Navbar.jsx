@@ -13,6 +13,11 @@ import {
   Menu,
   X,
   Presentation,
+  ShieldCheck,
+  Users,
+  FileSpreadsheet,
+  Activity,
+  ArrowLeft,
 } from 'lucide-react';
 
 export const NAV_MENU_ITEMS = [
@@ -21,6 +26,13 @@ export const NAV_MENU_ITEMS = [
   { to: '/drafts', label: 'Draft', icon: BookOpen },
   { to: '/history', label: 'Riwayat Master', icon: History },
   { to: '/profile', label: 'Profil', icon: User },
+];
+
+export const ADMIN_NAV_ITEMS = [
+  { to: '/admin?tab=overview', tab: 'overview', label: 'Ringkasan', icon: LayoutDashboard },
+  { to: '/admin?tab=users', tab: 'users', label: 'Pengguna', icon: Users },
+  { to: '/admin?tab=content', tab: 'content', label: 'Konten', icon: FileSpreadsheet },
+  { to: '/admin?tab=health', tab: 'health', label: 'Kesehatan Sistem', icon: Activity },
 ];
 
 export default function Navbar() {
@@ -41,6 +53,10 @@ export default function Navbar() {
     toast.success('Logout berhasil! Sampai jumpa.');
     requestNavigate('/');
   };
+
+  const isAdmin = user?.role === 'admin';
+  const inAdminSection = isAdmin && location.pathname.startsWith('/admin');
+  const currentAdminTab = new URLSearchParams(location.search).get('tab') || 'overview';
 
   const isActive = (path) =>
     location.pathname === path || location.pathname.startsWith(path + '/');
@@ -75,24 +91,67 @@ export default function Navbar() {
         {/* Tengah/Kanan: Menu Horizontal (Layar Lebar lg+) */}
         {user && (
           <nav aria-label="Menu navigasi utama" className="hidden lg:flex items-center gap-1 h-full">
-            {NAV_MENU_ITEMS.map(({ to, label, icon: Icon }) => {
-              const active = isActive(to);
-              return (
+            {inAdminSection ? (
+              <>
+                {ADMIN_NAV_ITEMS.map(({ to, tab, label, icon: Icon }) => {
+                  const active = currentAdminTab === tab;
+                  return (
+                    <a
+                      key={to}
+                      href={to}
+                      onClick={(e) => handleNav(e, to)}
+                      className={`h-full inline-flex items-center gap-2 px-3 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${
+                        active
+                          ? 'border-gray-900 bg-[#F9FAFB] text-gray-900 font-semibold'
+                          : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                      }`}
+                    >
+                      <Icon className={`w-3.5 h-3.5 ${active ? 'text-gray-900' : 'text-gray-400'}`} />
+                      <span>{label}</span>
+                    </a>
+                  );
+                })}
                 <a
-                  key={to}
-                  href={to}
-                  onClick={(e) => handleNav(e, to)}
-                  className={`h-full inline-flex items-center gap-2 px-3 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${
-                    active
-                      ? 'border-gray-900 bg-[#F9FAFB] text-gray-900 font-semibold'
-                      : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-                  }`}
+                  href="/dashboard"
+                  onClick={(e) => handleNav(e, '/dashboard')}
+                  className="h-full inline-flex items-center gap-1.5 px-3 text-xs font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-900 hover:bg-gray-50 transition-colors whitespace-nowrap"
                 >
-                  <Icon className={`w-3.5 h-3.5 ${active ? 'text-gray-900' : 'text-gray-400'}`} />
-                  <span>{label}</span>
+                  <ArrowLeft className="w-3.5 h-3.5 text-gray-400" />
+                  <span>Aplikasi Utama</span>
                 </a>
-              );
-            })}
+              </>
+            ) : (
+              <>
+                {NAV_MENU_ITEMS.map(({ to, label, icon: Icon }) => {
+                  const active = isActive(to);
+                  return (
+                    <a
+                      key={to}
+                      href={to}
+                      onClick={(e) => handleNav(e, to)}
+                      className={`h-full inline-flex items-center gap-2 px-3 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${
+                        active
+                          ? 'border-gray-900 bg-[#F9FAFB] text-gray-900 font-semibold'
+                          : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                      }`}
+                    >
+                      <Icon className={`w-3.5 h-3.5 ${active ? 'text-gray-900' : 'text-gray-400'}`} />
+                      <span>{label}</span>
+                    </a>
+                  );
+                })}
+                {isAdmin && (
+                  <a
+                    href="/admin"
+                    onClick={(e) => handleNav(e, '/admin')}
+                    className="h-full inline-flex items-center gap-1.5 px-3 text-xs font-semibold border-b-2 border-transparent text-gray-900 hover:bg-gray-100 transition-colors whitespace-nowrap"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5 text-gray-900" />
+                    <span>Panel Admin</span>
+                  </a>
+                )}
+              </>
+            )}
           </nav>
         )}
 
@@ -167,26 +226,77 @@ export default function Navbar() {
               </div>
             </div>
 
-            {/* Seluruh Menu Navigasi termasuk Profil */}
+            {/* Seluruh Menu Navigasi termasuk Profil / Panel Admin */}
             <nav aria-label="Menu navigasi mobile" className="space-y-1 pt-1">
-              {NAV_MENU_ITEMS.map(({ to, label, icon: Icon }) => {
-                const active = isActive(to);
-                return (
+              {inAdminSection ? (
+                <>
+                  {ADMIN_NAV_ITEMS.map(({ to, tab, label, icon: Icon }) => {
+                    const active = currentAdminTab === tab;
+                    return (
+                      <a
+                        key={to}
+                        href={to}
+                        onClick={(e) => handleNav(e, to)}
+                        className={`flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm transition-colors ${
+                          active
+                            ? 'bg-[#F9FAFB] text-gray-900 font-semibold border-l-4 border-gray-900 rounded-l-none'
+                            : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50 font-medium'
+                        }`}
+                      >
+                        <Icon className={`w-4 h-4 ${active ? 'text-gray-900' : 'text-gray-400'}`} />
+                        <span>{label}</span>
+                      </a>
+                    );
+                  })}
                   <a
-                    key={to}
-                    href={to}
-                    onClick={(e) => handleNav(e, to)}
-                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm transition-colors ${
-                      active
-                        ? 'bg-[#F9FAFB] text-gray-900 font-semibold border-l-4 border-gray-900 rounded-l-none'
-                        : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50 font-medium'
-                    }`}
+                    href="/dashboard"
+                    onClick={(e) => handleNav(e, '/dashboard')}
+                    className="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-50 transition-colors"
                   >
-                    <Icon className={`w-4 h-4 ${active ? 'text-gray-900' : 'text-gray-400'}`} />
-                    <span>{label}</span>
+                    <ArrowLeft className="w-4 h-4 text-gray-400" />
+                    <span>Aplikasi Utama</span>
                   </a>
-                );
-              })}
+                  <a
+                    href="/profile"
+                    onClick={(e) => handleNav(e, '/profile')}
+                    className="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-50 transition-colors"
+                  >
+                    <User className="w-4 h-4 text-gray-400" />
+                    <span>Profil & Ubah Sandi</span>
+                  </a>
+                </>
+              ) : (
+                <>
+                  {NAV_MENU_ITEMS.map(({ to, label, icon: Icon }) => {
+                    const active = isActive(to);
+                    return (
+                      <a
+                        key={to}
+                        href={to}
+                        onClick={(e) => handleNav(e, to)}
+                        className={`flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm transition-colors ${
+                          active
+                            ? 'bg-[#F9FAFB] text-gray-900 font-semibold border-l-4 border-gray-900 rounded-l-none'
+                            : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50 font-medium'
+                        }`}
+                      >
+                        <Icon className={`w-4 h-4 ${active ? 'text-gray-900' : 'text-gray-400'}`} />
+                        <span>{label}</span>
+                      </a>
+                    );
+                  })}
+                  {isAdmin && (
+                    <a
+                      href="/admin"
+                      onClick={(e) => handleNav(e, '/admin')}
+                      className="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-semibold text-gray-900 bg-gray-100 hover:bg-gray-200 transition-colors"
+                    >
+                      <ShieldCheck className="w-4 h-4 text-gray-900" />
+                      <span>Panel Admin</span>
+                    </a>
+                  )}
+                </>
+              )}
             </nav>
 
             {/* Tombol Logout */}

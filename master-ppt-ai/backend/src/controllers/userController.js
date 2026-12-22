@@ -20,11 +20,21 @@ const changePasswordValidation = [
 
 async function getProfile(req, res) {
   try {
-    const { data: user, error } = await supabase
+    let { data: user, error } = await supabase
       .from('ppt_users')
-      .select('id, email, name, created_at, updated_at')
+      .select('id, email, name, role, created_at, updated_at')
       .eq('id', req.userId)
       .single();
+
+    if (error && (error.code === '42703' || String(error.message || '').includes('role'))) {
+      const fallback = await supabase
+        .from('ppt_users')
+        .select('id, email, name, created_at, updated_at')
+        .eq('id', req.userId)
+        .single();
+      user = fallback.data ? { ...fallback.data, role: 'user' } : null;
+      error = fallback.error;
+    }
 
     if (error || !user) {
       return res.status(404).json({ success: false, message: 'User tidak ditemukan.' });
@@ -58,6 +68,7 @@ async function getProfile(req, res) {
       success: true,
       data: {
         ...user,
+        role: user.role === 'admin' ? 'admin' : 'user',
         masterCount: count || 0,
         recentMasters: formattedMasters,
       },

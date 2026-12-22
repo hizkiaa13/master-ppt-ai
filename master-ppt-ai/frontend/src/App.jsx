@@ -1,5 +1,6 @@
+import { useEffect, useRef } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Link } from 'react-router-dom';
-import { Toaster } from 'react-hot-toast';
+import toast, { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import { NavigationGuardProvider } from './hooks/useNavigationGuard';
 import Navbar from './components/Layout/Navbar';
@@ -13,6 +14,7 @@ import DraftsPage from './pages/Drafts';
 import GeneratorPage from './pages/Generator';
 import ProfilePage from './pages/Profile';
 import HistoryPage from './pages/History';
+import AdminPage from './pages/Admin';
 
 // Protected Route component
 function ProtectedRoute({ children }) {
@@ -35,12 +37,52 @@ function ProtectedRoute({ children }) {
   return user ? children : <Navigate to="/login" replace />;
 }
 
-// Public only route (redirect to / if already logged in)
+// Admin only route (redirects regular users to / with error message)
+function AdminRoute({ children }) {
+  const { user, loading } = useAuth();
+  const warnedRef = useRef(false);
+
+  useEffect(() => {
+    if (!loading && user && user.role !== 'admin' && !warnedRef.current) {
+      warnedRef.current = true;
+      toast.error('Halaman tidak tersedia.');
+    }
+  }, [loading, user]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-11 h-11 rounded-xl bg-gray-900 flex items-center justify-center text-white shadow-xs">
+            <span className="font-bold text-base">M</span>
+          </div>
+          <div className="w-5 h-5 border-2 border-gray-200 border-t-gray-900 rounded-full animate-spin" />
+          <p className="text-gray-500 text-xs">Memverifikasi akses...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (user.role !== 'admin') {
+    return <Navigate to="/" replace />;
+  }
+
+  return children;
+}
+
+// Public only route (redirect to / or /admin if already logged in)
 function PublicRoute({ children }) {
   const { user, loading } = useAuth();
 
   if (loading) return null;
-  return user ? <Navigate to="/" replace /> : children;
+  if (user) {
+    return <Navigate to={user.role === 'admin' ? '/admin' : '/'} replace />;
+  }
+  return children;
 }
 
 function AppRoutes() {
@@ -116,6 +158,23 @@ function AppRoutes() {
                 <ProtectedRoute>
                   <HistoryPage />
                 </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/admin"
+              element={
+                <AdminRoute>
+                  <AdminPage />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/admin/*"
+              element={
+                <AdminRoute>
+                  <AdminPage />
+                </AdminRoute>
               }
             />
 

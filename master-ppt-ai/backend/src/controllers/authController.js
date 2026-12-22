@@ -52,15 +52,28 @@ async function register(req, res) {
     
     const userId = uuidv4();
     
-    // Insert user
-    const { error: insertError } = await supabase
+    // Insert user (always force default role 'user'; fallback if role column not yet migrated)
+    let { error: insertError } = await supabase
       .from('ppt_users')
       .insert({
         id: userId,
         email,
         password_hash: passwordHash,
         name,
+        role: 'user',
       });
+
+    if (insertError && (insertError.code === '42703' || String(insertError.message || '').includes('role'))) {
+      const fallbackInsert = await supabase
+        .from('ppt_users')
+        .insert({
+          id: userId,
+          email,
+          password_hash: passwordHash,
+          name,
+        });
+      insertError = fallbackInsert.error;
+    }
 
     if (insertError) {
       // Handle unique constraint violation
@@ -74,14 +87,14 @@ async function register(req, res) {
     }
     
     // Generate token
-    const token = generateToken({ userId, email });
+    const token = generateToken({ userId, email, role: 'user' });
     
     return res.status(201).json({
       success: true,
       message: 'Registrasi berhasil! Selamat datang.',
       data: {
         token,
-        user: { id: userId, email, name },
+        user: { id: userId, email, name, role: 'user' },
       },
     });
   } catch (error) {
@@ -119,7 +132,18 @@ async function login(req, res) {
       });
     }
     
-    const token = generateToken({ userId: user.id, email: user.email });
+    const userRole = user.role === 'admin' ? 'admin' : 'user';
+    const token = generateToken({ userId: user.id, email: user.email, role: userRole });
+
+    // Record last login timestamp (best-effort if column not yet migrated)
+    try {
+      await supabase
+        .from('ppt_users')
+        .update({ last_login_at: new Date().toISOString() })
+        .eq('id', user.id);
+    } catch {
+      // Ignore missing last_login_at column prior to migration
+    }
     
     return res.json({
       success: true,
@@ -130,6 +154,7 @@ async function login(req, res) {
           id: user.id,
           email: user.email,
           name: user.name,
+          role: userRole,
           createdAt: user.created_at,
         },
       },
@@ -154,11 +179,21 @@ async function logout(req, res) {
 // Get current user
 async function getMe(req, res) {
   try {
-    const { data: user, error } = await supabase
+    let { data: user, error } = await supabase
       .from('ppt_users')
-      .select('id, email, name, created_at, updated_at')
+      .select('id, email, name, role, created_at, updated_at')
       .eq('id', req.userId)
       .single();
+
+    if (error && (error.code === '42703' || String(error.message || '').includes('role'))) {
+      const fallback = await supabase
+        .from('ppt_users')
+        .select('id, email, name, created_at, updated_at')
+        .eq('id', req.userId)
+        .single();
+      user = fallback.data ? { ...fallback.data, role: 'user' } : null;
+      error = fallback.error;
+    }
     
     if (error || !user) {
       return res.status(404).json({
@@ -177,6 +212,7 @@ async function getMe(req, res) {
       success: true,
       data: {
         ...user,
+        role: user.role === 'admin' ? 'admin' : 'user',
         masterCount: count || 0,
       },
     });

@@ -15,6 +15,7 @@ const pptxRoutes = require('./routes/pptx');
 const draftRoutes = require('./routes/draft');
 const aiRoutes = require('./routes/ai');
 const historyRoutes = require('./routes/history');
+const adminRoutes = require('./routes/admin');
 
 const app = express();
 
@@ -111,6 +112,7 @@ app.use('/api/pptx', pptxRoutes);
 app.use('/api/drafts', draftRoutes);
 app.use('/api/ai', aiRoutes);
 app.use('/api/history', historyRoutes);
+app.use('/api/admin', adminRoutes);
 
 // ─── Health Check ────────────────────────────────────────────
 app.get('/api/health', (req, res) => {

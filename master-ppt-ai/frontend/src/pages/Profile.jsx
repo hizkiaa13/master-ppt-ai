@@ -86,14 +86,19 @@ export default function ProfilePage() {
     <div className="min-h-[calc(100vh-4rem)] bg-white">
       {/* Konten Utama */}
       <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8 md:py-10 space-y-6">
-        <div>
+        <div className="flex items-center justify-between gap-4">
           <Link
-            to="/dashboard"
+            to={user?.role === 'admin' ? '/admin' : '/dashboard'}
             className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-gray-900 transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Kembali ke Dashboard</span>
+            <span>{user?.role === 'admin' ? 'Kembali ke Panel Admin' : 'Kembali ke Dashboard'}</span>
           </Link>
+          {user?.role === 'admin' && (
+            <span className="text-[11px] font-semibold px-2.5 py-1 rounded bg-gray-900 text-white">
+              Administrator
+            </span>
+          )}
         </div>
 
         <div className="pb-6 border-b border-gray-200">

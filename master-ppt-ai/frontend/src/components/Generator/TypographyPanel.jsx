@@ -21,6 +21,7 @@ export default function TypographyPanel({
   onTypographyChange,
   slides = [],
   selectedPlaceholder = null,
+  embedded = false,
 }) {
   const currentConfig = typographyConfig || DEFAULT_TYPOGRAPHY_CONFIG;
   const isAuto = currentConfig.mode === 'auto';
@@ -84,7 +85,7 @@ export default function TypographyPanel({
   const currentRoleConfig = currentConfig.scale?.[activeRoleTab] || DEFAULT_TYPOGRAPHY_CONFIG.scale[activeRoleTab];
 
   return (
-    <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-xs space-y-4">
+    <div className={embedded ? 'space-y-4' : 'bg-white border border-gray-200 rounded-xl p-4 shadow-xs space-y-4'}>
       {/* Header Panel */}
       <div className="flex items-center justify-between pb-2 border-b border-gray-100">
         <div className="flex items-center gap-2">

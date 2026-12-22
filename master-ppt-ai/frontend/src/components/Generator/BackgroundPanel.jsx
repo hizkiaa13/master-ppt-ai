@@ -31,6 +31,7 @@ export default function BackgroundPanel({
   onApplyColorToAllContentSlides,
   onApplyContrastTextColor,
   onApplyDarkTextBackdrop,
+  embedded = false,
 }) {
   const fileInputRef = useRef(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -189,7 +190,7 @@ export default function BackgroundPanel({
   const focusCss = BG_FOCUS_POSITIONS.find((p) => p.id === bg.focusPosition)?.objectPosition || '50% 50%';
 
   return (
-    <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-xs space-y-3.5">
+    <div className={embedded ? 'space-y-3.5' : 'bg-white border border-gray-200 rounded-xl p-4 shadow-xs space-y-3.5'}>
       {/* Header Panel */}
       <div className="flex items-center justify-between pb-2 border-b border-gray-100">
         <div className="flex items-center gap-2">

@@ -114,6 +114,7 @@ export default function SlidePreview({
   const [isFullscreenOpen, setIsFullscreenOpen] = useState(false);
   const [showLayoutCatalogModal, setShowLayoutCatalogModal] = useState(false);
   const [pendingLayoutChange, setPendingLayoutChange] = useState(null);
+  const [activeControlTab, setActiveControlTab] = useState('layout'); // 'layout' | 'design' | 'text'
 
   const handleInsertPlaceholder = (placeholderText) => {
     const currentSlide = editedSlides[currentSlideIndex];
@@ -1258,11 +1259,11 @@ export default function SlidePreview({
             </button>
           </div>
 
-          {/* Carousel Horizontal Thumbnail Slide */}
+          {/* Daftar Slide Tunggal (Carousel Horizontal dengan info latar & validasi) */}
           <div className="bg-white border border-gray-200 rounded-xl p-3 shadow-xs space-y-2">
             <div className="flex items-center justify-between text-xs text-gray-500 pb-1 border-b border-gray-100">
               <span className="font-semibold text-gray-700">Daftar Slide ({editedSlides.length})</span>
-              <span className="text-[11px] text-gray-400">Pilih slide untuk beralih</span>
+              <span className="text-[11px] text-gray-400">Klik kartu untuk beralih slide</span>
             </div>
             <div className="flex items-center gap-2.5 overflow-x-auto py-1 scrollbar-thin">
               {editedSlides.map((slide, index) => {
@@ -1272,26 +1273,68 @@ export default function SlidePreview({
                   (p) => p.id?.startsWith('title') || p.name?.toLowerCase().includes('judul')
                 );
                 const titleText = titleP?.content || slide.name || `Slide ${index + 1}`;
+                const hasEmptyOrDummy = (() => {
+                  if (placeholders.length === 0) return true;
+                  if (!titleP?.content || isDummyText(titleP.content)) return true;
+                  const isCover = slide.slideType === 'cover' || index === 0;
+                  const isClosing = slide.slideType === 'closing' || index === editedSlides.length - 1;
+                  if (!isCover && !isClosing) {
+                    const pointPs = placeholders.filter((p) => p.id?.startsWith('point-'));
+                    if (pointPs.length > 0 && pointPs.every((p) => isDummyText(p.content))) return true;
+                  }
+                  return false;
+                })();
+                const thumbBg = normalizeSlideBackground(slide.background);
+                const thumbIsImage =
+                  thumbBg.type === 'image' &&
+                  thumbBg.imageDataUri &&
+                  isCoverOrClosingLayout(slide.layoutId || slide.layout, slide.slideType);
+
                 return (
                   <button
                     key={`carousel-thumb-${index}`}
                     type="button"
                     onClick={() => handleSlideChange(index)}
-                    className={`flex-shrink-0 w-36 sm:w-44 text-left p-2 rounded-lg border transition-all ${
+                    className={`flex-shrink-0 w-40 sm:w-48 text-left p-2 rounded-lg border transition-all ${
                       isCurrent
                         ? 'border-2 border-gray-900 bg-gray-50 shadow-xs ring-1 ring-gray-900/10'
                         : 'border-gray-200 bg-white hover:border-gray-400 hover:bg-gray-50/50'
                     }`}
                   >
-                    <div className="flex items-center justify-between mb-1">
-                      <span className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${
-                        isCurrent ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-700'
-                      }`}>
-                        #{index + 1}
-                      </span>
-                      <span className="text-[9px] text-gray-400 truncate max-w-[80px]">
-                        {renderLayout(slide.layoutId || slide.layout)?.name || 'Layout'}
-                      </span>
+                    <div className="flex items-center justify-between gap-1.5 mb-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${
+                          isCurrent ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-700'
+                        }`}>
+                          #{index + 1}
+                        </span>
+                        <span
+                          className="w-5 h-3.5 rounded-xs border border-gray-300 shrink-0 overflow-hidden bg-white"
+                          style={{ backgroundColor: thumbBg.color || '#FFFFFF' }}
+                          title={thumbIsImage ? 'Latar Gambar Cover' : `Latar: ${thumbBg.color}`}
+                        >
+                          {thumbIsImage && (
+                            <img src={thumbBg.imageDataUri} alt="" className="w-full h-full object-cover" />
+                          )}
+                        </span>
+                        {logoConfig?.enabled && (
+                          <span className="text-[8px] px-1 rounded bg-gray-100 text-gray-500 font-mono">
+                            logo
+                          </span>
+                        )}
+                      </div>
+                      {hasEmptyOrDummy ? (
+                        <span
+                          className="w-4 h-4 rounded-full bg-red-500 text-white text-[9px] font-bold flex items-center justify-center shrink-0"
+                          title="Slide kosong atau masih berisi teks contoh"
+                        >
+                          !
+                        </span>
+                      ) : (
+                        <span className="text-[9px] text-gray-400 truncate max-w-[68px]">
+                          {renderLayout(slide.layoutId || slide.layout)?.name || 'Layout'}
+                        </span>
+                      )}
                     </div>
                     <p className="text-[11px] font-semibold text-gray-900 line-clamp-1 truncate">
                       {titleText}
@@ -1371,448 +1414,421 @@ export default function SlidePreview({
           )}
         </div>
 
-        {/* ==================== KOLOM KANAN (25%): PANEL KONTROL & THUMBNAIL (SCROLL MANDIRI) ==================== */}
+        {/* ==================== KOLOM KANAN (25%): PANEL KONTROL TERPADU (3 TAB + AKSI) ==================== */}
         <div className="lg:col-span-3 flex flex-col space-y-3 lg:sticky lg:top-20 lg:max-h-[calc(100vh-100px)] lg:overflow-y-auto lg:pr-1 scrollbar-thin">
-          {/* Panel Kontrol Slide Aktif */}
-          <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-xs space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
-              <div>
-                <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400 font-bold">
-                  Slide {currentSlideIndex + 1} Aktif
+          {/* Panel Kontrol Terpadu dengan 3 Tab Kategori */}
+          <div className="bg-white border border-gray-200 rounded-xl shadow-xs overflow-hidden">
+            {/* Header Ringkas Slide Aktif */}
+            <div className="px-4 pt-3.5 pb-3 border-b border-gray-100 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400 font-bold block">
+                  Slide {currentSlideIndex + 1} dari {editedSlides.length}
                 </span>
-                <h3 className="text-sm font-bold text-gray-900">
+                <h3 className="text-xs font-bold text-gray-900 truncate">
                   {layoutDef.name || 'Layout Slide'}
                 </h3>
               </div>
-              <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-gray-100 text-gray-700 border border-gray-200">
-                ⚪ Base Master
+              <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-gray-100 text-gray-700 border border-gray-200 shrink-0">
+                {isCoverOrClosingLayout(currentLayoutId, currentSlide.slideType, layoutDef?.category)
+                  ? currentSlideIndex === 0 || layoutDef?.category === 'cover'
+                    ? 'Cover Depan'
+                    : 'Cover Belakang'
+                  : 'Slide Isi'}
               </span>
             </div>
 
-            {/* AI Recommendation Reason */}
-            {currentSlide.layoutReason && (
-              <div className="flex items-start gap-2 text-xs text-gray-600 bg-gray-50 border border-gray-200 p-2.5 rounded-lg">
-                <Info className="w-4 h-4 text-gray-700 shrink-0 mt-0.5" />
-                <span className="text-[11px] leading-relaxed">{currentSlide.layoutReason}</span>
-              </div>
-            )}
-
-            {/* Layout Selector & Pratinjau Visual */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <label className="block text-xs font-semibold text-gray-700">
-                  Layout Slide Ini:
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setShowLayoutCatalogModal(true)}
-                  className="text-[11px] font-semibold text-gray-900 hover:text-gray-600 underline flex items-center gap-1"
-                >
-                  <Eye className="w-3 h-3" />
-                  <span>Katalog Visual</span>
-                </button>
-              </div>
-
-              {/* Pratinjau Sketsa Layout Aktif */}
-              <div
-                onClick={() => setShowLayoutCatalogModal(true)}
-                className="cursor-pointer group relative rounded-lg overflow-hidden border border-gray-200 hover:border-gray-900 transition-all shadow-2xs"
-                title="Klik untuk membuka katalog visual layout"
-              >
-                <LayoutThumbnail
-                  layoutId={currentLayoutId}
-                  logoConfig={logoConfig}
-                  slideBackground={currentSlide.background}
-                  showPageNum={currentSlideIndex !== 0 && currentSlideIndex !== editedSlides.length - 1}
-                />
-                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors flex items-center justify-center">
-                  <span className="opacity-0 group-hover:opacity-100 px-2 py-0.5 rounded bg-gray-900 text-white text-[10px] font-semibold transition-opacity shadow-xs">
-                    Ganti Layout Secara Visual →
-                  </span>
-                </div>
-              </div>
-
-              {/* Dropdown Selector */}
-              <select
-                value={currentLayoutId}
-                onChange={(e) => handleLayoutChange(e.target.value)}
-                disabled={isRegeneratingLayout}
-                className="w-full text-xs py-2 px-3 bg-white text-gray-900 border border-gray-300 rounded-lg font-medium shadow-xs focus:outline-none focus:ring-1 focus:ring-gray-900 cursor-pointer disabled:opacity-50"
-              >
-                {Array.from(new Set(LAYOUT_OPTIONS.map((opt) => opt.group))).map((grp) => (
-                  <optgroup key={grp} label={grp} className="font-semibold text-gray-500">
-                    {LAYOUT_OPTIONS.filter((opt) => opt.group === grp).map((opt) => (
-                      <option key={opt.value} value={opt.value} className="font-medium text-gray-900">
-                        {opt.label}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-              {isRegeneratingLayout && (
-                <div className="flex items-center gap-1.5 text-xs text-gray-600 mt-1 animate-pulse">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>AI menyesuaikan konten...</span>
-                </div>
-              )}
-            </div>
-
-            {/* Toggle Edit Mode & Snap Grid */}
-            <div className="pt-2 border-t border-gray-100 flex items-center justify-between">
-              <label className="flex items-center gap-2 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={isEditMode}
-                  onChange={(e) => {
-                    setIsEditMode(e.target.checked);
-                    if (!e.target.checked) setSelectedElementId(null);
-                  }}
-                  className="w-4 h-4 text-gray-900 rounded border-gray-300 focus:ring-gray-900"
-                />
-                <span className="text-xs font-semibold text-gray-900">Edit Layout (Drag & Resize)</span>
-              </label>
-
-              {isEditMode && (
-                <button
-                  type="button"
-                  onClick={() => setUseSnapToGrid(!useSnapToGrid)}
-                  className={`text-[10px] px-2 py-0.5 rounded border transition-colors ${
-                    useSnapToGrid
-                      ? 'bg-gray-900 text-white border-gray-900'
-                      : 'bg-gray-100 text-gray-600 border-gray-200'
-                  }`}
-                >
-                  Snap Grid: {useSnapToGrid ? 'ON' : 'OFF'}
-                </button>
-              )}
-            </div>
-
-            {/* Tombol Sisipkan Placeholder */}
-            <button
-              type="button"
-              onClick={() => setShowPlaceholderModal(true)}
-              className="w-full btn-secondary py-2 text-xs flex items-center justify-center gap-1.5"
-            >
-              <span>📋 Sisipkan Placeholder (Canva Ipsum)</span>
-            </button>
-
-            {/* Panel Pengaturan Logo Presentasi (Global) */}
-            <div className="pt-3 border-t border-gray-100 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-gray-900">Logo Presentasi</span>
-                {logoConfig?.enabled && (
-                  <span className="text-[10px] font-mono text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded">
-                    {logoConfig.position}
-                  </span>
-                )}
-              </div>
-
-              {logoConfig?.enabled && logoConfig?.dataUri ? (
-                <div className="space-y-2 bg-gray-50 p-2.5 rounded-lg border border-gray-200">
-                  <div className="flex items-center gap-2">
-                    <div className="w-10 h-7 bg-white border border-gray-200 rounded flex items-center justify-center overflow-hidden flex-shrink-0">
-                      <img src={logoConfig.dataUri} alt="Logo" className="max-w-full max-h-full object-contain" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[11px] font-medium text-gray-900 truncate">{logoConfig.originalName || 'Logo'}</p>
-                      <p className="text-[9px] text-gray-500">
-                        {(() => {
-                          const dims = computeLogoDimensionsCm(logoConfig);
-                          const posLabel =
-                            LOGO_POSITIONS.find((p) => p.id === (logoConfig.position || 'top-right'))?.label ||
-                            logoConfig.position ||
-                            'Kanan Atas';
-                          return dims
-                            ? `${dims.cmW.toFixed(1).replace('.', ',')} × ${dims.cmH.toFixed(1).replace('.', ',')} cm · ${posLabel}`
-                            : posLabel;
-                        })()}
-                      </p>
-                    </div>
+            {/* Navigasi 3 Tab: Layout | Desain (Latar & Logo) | Teks */}
+            <div className="p-2 bg-gray-50 border-b border-gray-100">
+              <div className="grid grid-cols-3 gap-1 bg-gray-100 p-1 rounded-lg">
+                {[
+                  { id: 'layout', label: 'Layout', icon: Layout },
+                  { id: 'design', label: 'Latar & Logo', icon: Palette },
+                  { id: 'text', label: 'Teks', icon: Type },
+                ].map((tab) => {
+                  const IconComp = tab.icon;
+                  const isActive = activeControlTab === tab.id;
+                  return (
                     <button
+                      key={tab.id}
                       type="button"
-                      onClick={() => onLogoChange && onLogoChange(null)}
-                      className="text-[10px] text-red-600 hover:text-red-800 font-medium px-1.5 py-0.5 rounded border border-red-200 bg-red-50"
-                      title="Hapus logo dari presentasi"
+                      onClick={() => setActiveControlTab(tab.id)}
+                      className={`py-1.5 px-1.5 rounded-md text-[11px] font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer ${
+                        isActive
+                          ? 'bg-gray-900 text-white shadow-xs'
+                          : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
+                      }`}
                     >
-                      Hapus
+                      <IconComp className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{tab.label}</span>
                     </button>
-                  </div>
+                  );
+                })}
+              </div>
+            </div>
 
-                  {/* Fast position toggle buttons */}
-                  <div>
-                    <label className="block text-[9px] font-semibold text-gray-500 mb-1">Ubah Posisi:</label>
-                    <div className="grid grid-cols-4 gap-1">
-                      {LOGO_POSITIONS.map((pos) => {
-                        const isActive = logoConfig.position === pos.id;
-                        return (
-                          <button
-                            key={pos.id}
-                            type="button"
-                            onClick={() => onLogoChange && onLogoChange({ ...logoConfig, position: pos.id })}
-                            className={`py-1 text-[9px] rounded border font-medium transition-colors ${
-                              isActive
-                                ? 'bg-gray-900 text-white border-gray-900'
-                                : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-100'
-                            }`}
-                            title={pos.label}
-                          >
-                            {pos.id.replace('top-', 'Atas-').replace('bottom-', 'Bwh-').replace('left', 'Ki').replace('right', 'Ka')}
-                          </button>
-                        );
-                      })}
+            {/* Isi Tab Aktif */}
+            <div className="p-4 space-y-4">
+              {/* TAB 1: LAYOUT & POSISI ELEMEN */}
+              {activeControlTab === 'layout' && (
+                <div className="space-y-4">
+                  {/* AI Recommendation Reason */}
+                  {currentSlide.layoutReason && (
+                    <div className="flex items-start gap-2 text-xs text-gray-600 bg-gray-50 border border-gray-200 p-2.5 rounded-lg">
+                      <Info className="w-4 h-4 text-gray-700 shrink-0 mt-0.5" />
+                      <span className="text-[11px] leading-relaxed">{currentSlide.layoutReason}</span>
                     </div>
-                  </div>
+                  )}
 
-                  {/* Fast size toggle (dalam sentimeter, grid 2 kolom di ponsel) */}
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="text-[9px] font-semibold text-gray-500">
-                        Ukuran (slide {SLIDE_WIDTH_CM.toFixed(2).replace('.', ',')} cm):
+                  {/* Pemilih Layout & Pratinjau Visual */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label className="block text-xs font-semibold text-gray-700">
+                        Pilih Layout Slide
                       </label>
-                    </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-1">
-                      {LOGO_SIZES.map((sz) => {
-                        const isActive = (logoConfig.size || 'medium') === sz.id;
-                        return (
-                          <button
-                            key={sz.id}
-                            type="button"
-                            onClick={() => onLogoChange && onLogoChange({ ...logoConfig, size: sz.id })}
-                            title={`${sz.label} (${sz.cmLabel}) — ${sz.hint}`}
-                            className={`py-1.5 px-1.5 rounded border text-left transition-colors ${
-                              isActive
-                                ? 'bg-gray-900 text-white border-gray-900'
-                                : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-100'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-1">
-                              <span className="text-[10px] font-semibold leading-tight">{sz.label}</span>
-                              {sz.recommended && (
-                                <span
-                                  className={`text-[7px] px-1 py-0.2 rounded font-bold ${
-                                    isActive ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-700'
-                                  }`}
-                                >
-                                  Disarankan
-                                </span>
-                              )}
-                            </div>
-                            <div className={`text-[9px] font-mono ${isActive ? 'text-gray-200' : 'text-gray-500'}`}>
-                              {sz.cmLabel}
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Opsi bingkai tipis / latar putih logo (nonaktif secara default) */}
-                  <label className="flex items-center gap-2 pt-1 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(logoConfig.backdropFrame)}
-                      onChange={(e) =>
-                        onLogoChange && onLogoChange({ ...logoConfig, backdropFrame: e.target.checked })
-                      }
-                      className="rounded border-gray-300 text-gray-900 focus:ring-gray-900"
-                    />
-                    <span className="text-[10px] text-gray-600">
-                      Tambah latar putih & bingkai tipis di belakang logo
-                    </span>
-                  </label>
-                </div>
-              ) : (
-                <div className="text-center p-3 rounded-lg border border-dashed border-gray-300 bg-gray-50">
-                  <p className="text-[11px] text-gray-500 mb-1.5">Belum ada logo terpasang.</p>
-                  <label className="inline-block cursor-pointer px-2.5 py-1 text-xs font-semibold bg-gray-900 text-white rounded hover:bg-gray-800 transition-colors">
-                    <span>+ Unggah Logo</span>
-                    <input
-                      type="file"
-                      accept=".png,.jpg,.jpeg"
-                      className="hidden"
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        if (!['image/png', 'image/jpeg'].includes(file.type)) {
-                          toast.error('Gunakan file PNG atau JPEG.');
-                          return;
-                        }
-                        if (file.size > 2 * 1024 * 1024) {
-                          toast.error('Ukuran file maksimal 2 MB.');
-                          return;
-                        }
-                        const reader = new FileReader();
-                        reader.onload = () => {
-                          const img = new Image();
-                          img.onload = () => {
-                            if (onLogoChange) {
-                              onLogoChange({
-                                enabled: true,
-                                dataUri: reader.result,
-                                position: 'top-right',
-                                size: 'medium',
-                                originalName: file.name,
-                                mimeType: file.type,
-                                naturalWidth: img.naturalWidth,
-                                naturalHeight: img.naturalHeight,
-                              });
-                              toast.success('Logo berhasil dipasang pada semua slide!');
-                            }
-                          };
-                          img.src = reader.result;
-                        };
-                        reader.readAsDataURL(file);
-                      }}
-                    />
-                  </label>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Panel Pengaturan Latar Belakang (Warna Solid / Gambar Cover) */}
-          <BackgroundPanel
-            currentSlide={currentSlide}
-            currentSlideIndex={currentSlideIndex}
-            totalSlides={editedSlides.length}
-            layoutDef={layoutDef}
-            typographyConfig={typographyConfig}
-            onUpdateSlideBackground={handleUpdateSlideBackground}
-            onApplyColorToAllContentSlides={handleApplyColorToAllContentSlides}
-            onApplyContrastTextColor={handleApplyContrastTextColor}
-            onApplyDarkTextBackdrop={handleApplyDarkTextBackdrop}
-          />
-
-          {/* Panel Tipografi Konsisten (Otomatis & Manual) */}
-          <TypographyPanel
-            typographyConfig={typographyConfig}
-            onTypographyChange={onTypographyChange}
-            slides={editedSlides}
-            selectedPlaceholder={selectedPlaceholder}
-          />
-
-          {/* Daftar Thumbnail Vertikal (Scrollable) */}
-          <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-xs space-y-2">
-            <div className="flex items-center justify-between text-xs text-gray-500 pb-1 border-b border-gray-100">
-              <span className="font-semibold text-gray-700">Daftar Slide ({editedSlides.length})</span>
-              <span>Klik untuk beralih</span>
-            </div>
-
-            <div className="max-h-[280px] overflow-y-auto space-y-2 pr-1 scrollbar-thin">
-              {editedSlides.map((slide, index) => {
-                const isCurrent = index === currentSlideIndex;
-                const placeholders = slide.placeholders || [];
-                const titleP = placeholders.find(
-                  (p) => p.id?.startsWith('title') || p.name?.toLowerCase().includes('judul')
-                );
-                const hasEmptyOrDummy = (() => {
-                  if (placeholders.length === 0) return true;
-                  if (!titleP?.content || isDummyText(titleP.content)) return true;
-                  const isCover = slide.slideType === 'cover' || index === 0;
-                  const isClosing = slide.slideType === 'closing' || index === editedSlides.length - 1;
-                  if (!isCover && !isClosing) {
-                    const pointPs = placeholders.filter((p) => p.id?.startsWith('point-'));
-                    if (pointPs.length > 0 && pointPs.every((p) => isDummyText(p.content))) return true;
-                  }
-                  return false;
-                })();
-
-                const thumbBg = normalizeSlideBackground(slide.background);
-                const thumbIsImage =
-                  thumbBg.type === 'image' &&
-                  thumbBg.imageDataUri &&
-                  isCoverOrClosingLayout(slide.layoutId || slide.layout, slide.slideType);
-
-                return (
-                  <div
-                    key={`thumb-vert-${index}`}
-                    onClick={() => handleSlideChange(index)}
-                    className={`p-2.5 rounded-lg border flex items-center justify-between cursor-pointer transition-all ${
-                      isCurrent
-                        ? 'border-2 border-gray-900 bg-gray-50 shadow-xs'
-                        : 'border-gray-200 bg-white hover:border-gray-400'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className={`w-6 h-6 rounded flex items-center justify-center font-mono text-[11px] font-bold shrink-0 ${
-                          isCurrent ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-700'
-                        }`}
+                      <button
+                        type="button"
+                        onClick={() => setShowLayoutCatalogModal(true)}
+                        className="text-[11px] font-semibold text-gray-900 hover:text-gray-600 underline flex items-center gap-1"
                       >
-                        #{index + 1}
-                      </span>
-                      {/* Mini thumbnail latar slide */}
-                      <span
-                        className="w-7 h-4 rounded-xs border border-gray-300 shrink-0 overflow-hidden bg-white"
-                        style={{ backgroundColor: thumbBg.color || '#FFFFFF' }}
-                        title={thumbIsImage ? 'Latar Gambar Cover' : `Warna Latar: ${thumbBg.color}`}
-                      >
-                        {thumbIsImage && (
-                          <img
-                            src={thumbBg.imageDataUri}
-                            alt=""
-                            className="w-full h-full object-cover"
-                          />
-                        )}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <p className="text-xs font-semibold text-gray-900 truncate">
-                            {titleP?.content || slide.name || `Slide ${index + 1}`}
-                          </p>
-                          {logoConfig?.enabled && (
-                            <span className="text-[9px] px-1 py-0.2 rounded bg-gray-100 text-gray-500 font-mono" title="Logo terpasang">
-                              logo
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-[10px] text-gray-400 truncate">
-                          {renderLayout(slide.layoutId || slide.layout)?.name || slide.layoutId || 'Layout'}
-                        </p>
+                        <Eye className="w-3 h-3" />
+                        <span>Katalog Visual</span>
+                      </button>
+                    </div>
+
+                    <div
+                      onClick={() => setShowLayoutCatalogModal(true)}
+                      className="cursor-pointer group relative rounded-lg overflow-hidden border border-gray-200 hover:border-gray-900 transition-all shadow-2xs"
+                      title="Klik untuk membuka katalog visual layout"
+                    >
+                      <LayoutThumbnail
+                        layoutId={currentLayoutId}
+                        logoConfig={logoConfig}
+                        slideBackground={currentSlide.background}
+                        showPageNum={currentSlideIndex !== 0 && currentSlideIndex !== editedSlides.length - 1}
+                      />
+                      <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors flex items-center justify-center">
+                        <span className="opacity-0 group-hover:opacity-100 px-2 py-0.5 rounded bg-gray-900 text-white text-[10px] font-semibold transition-opacity shadow-xs">
+                          Ganti Layout Secara Visual →
+                        </span>
                       </div>
                     </div>
-                    {hasEmptyOrDummy && (
-                      <span className="w-4 h-4 rounded-full bg-red-500 text-white text-[9px] font-bold flex items-center justify-center shrink-0" title="Slide kosong atau dummy">
-                        !
-                      </span>
+
+                    <select
+                      value={currentLayoutId}
+                      onChange={(e) => handleLayoutChange(e.target.value)}
+                      disabled={isRegeneratingLayout}
+                      className="w-full text-xs py-2 px-3 bg-white text-gray-900 border border-gray-300 rounded-lg font-medium shadow-xs focus:outline-none focus:ring-1 focus:ring-gray-900 cursor-pointer disabled:opacity-50"
+                    >
+                      {Array.from(new Set(LAYOUT_OPTIONS.map((opt) => opt.group))).map((grp) => (
+                        <optgroup key={grp} label={grp} className="font-semibold text-gray-500">
+                          {LAYOUT_OPTIONS.filter((opt) => opt.group === grp).map((opt) => (
+                            <option key={opt.value} value={opt.value} className="font-medium text-gray-900">
+                              {opt.label}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+
+                    {isRegeneratingLayout && (
+                      <div className="flex items-center gap-1.5 text-xs text-gray-600 mt-1 animate-pulse">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>AI menyesuaikan konten...</span>
+                      </div>
                     )}
                   </div>
-                );
-              })}
+
+                  {/* Gabungan Kontrol Sunting Posisi Elemen (Drag/Resize + Snap + Reset) */}
+                  <div className="pt-3 border-t border-gray-100 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-gray-900">Sunting Posisi Elemen</span>
+                      {isEditMode && (
+                        <button
+                          type="button"
+                          onClick={() => setUseSnapToGrid(!useSnapToGrid)}
+                          className={`text-[10px] px-2 py-0.5 rounded border transition-colors ${
+                            useSnapToGrid
+                              ? 'bg-gray-900 text-white border-gray-900'
+                              : 'bg-gray-100 text-gray-600 border-gray-200'
+                          }`}
+                        >
+                          Snap Grid: {useSnapToGrid ? 'ON' : 'OFF'}
+                        </button>
+                      )}
+                    </div>
+
+                    <label className="flex items-center gap-2 p-2.5 rounded-lg border border-gray-200 bg-gray-50/70 cursor-pointer select-none hover:bg-gray-100/70 transition-colors">
+                      <input
+                        type="checkbox"
+                        checked={isEditMode}
+                        onChange={(e) => {
+                          setIsEditMode(e.target.checked);
+                          if (!e.target.checked) setSelectedElementId(null);
+                        }}
+                        className="w-4 h-4 text-gray-900 rounded border-gray-300 focus:ring-gray-900"
+                      />
+                      <div>
+                        <span className="block text-xs font-semibold text-gray-900">Mode Geser & Ubah Ukuran</span>
+                        <span className="block text-[10px] text-gray-500">Aktifkan untuk menyeret kotak langsung di slide</span>
+                      </div>
+                    </label>
+
+                    <button
+                      type="button"
+                      onClick={handleResetCurrentSlideLayout}
+                      className="w-full btn-secondary py-2 text-xs text-gray-700 hover:text-gray-900 flex items-center justify-center gap-1.5"
+                      title="Kembalikan posisi elemen slide ini ke bawaan layout"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Reset Posisi Layout Slide Ini</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 2: DESAIN VISUAL (LATAR BELAKANG & LOGO PRESENTASI) */}
+              {activeControlTab === 'design' && (
+                <div className="space-y-5">
+                  <BackgroundPanel
+                    embedded={true}
+                    currentSlide={currentSlide}
+                    currentSlideIndex={currentSlideIndex}
+                    totalSlides={editedSlides.length}
+                    layoutDef={layoutDef}
+                    typographyConfig={typographyConfig}
+                    onUpdateSlideBackground={handleUpdateSlideBackground}
+                    onApplyColorToAllContentSlides={handleApplyColorToAllContentSlides}
+                    onApplyContrastTextColor={handleApplyContrastTextColor}
+                    onApplyDarkTextBackdrop={handleApplyDarkTextBackdrop}
+                  />
+
+                  {/* Pengaturan Logo Presentasi (Global) */}
+                  <div className="pt-4 border-t border-gray-200 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-gray-900">Logo Presentasi (Semua Slide)</span>
+                      {logoConfig?.enabled && (
+                        <span className="text-[10px] font-mono text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded">
+                          {logoConfig.position}
+                        </span>
+                      )}
+                    </div>
+
+                    {logoConfig?.enabled && logoConfig?.dataUri ? (
+                      <div className="space-y-2 bg-gray-50 p-2.5 rounded-lg border border-gray-200">
+                        <div className="flex items-center gap-2">
+                          <div className="w-10 h-7 bg-white border border-gray-200 rounded flex items-center justify-center overflow-hidden flex-shrink-0">
+                            <img src={logoConfig.dataUri} alt="Logo" className="max-w-full max-h-full object-contain" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[11px] font-medium text-gray-900 truncate">{logoConfig.originalName || 'Logo'}</p>
+                            <p className="text-[9px] text-gray-500">
+                              {(() => {
+                                const dims = computeLogoDimensionsCm(logoConfig);
+                                const posLabel =
+                                  LOGO_POSITIONS.find((p) => p.id === (logoConfig.position || 'top-right'))?.label ||
+                                  logoConfig.position ||
+                                  'Kanan Atas';
+                                return dims
+                                  ? `${dims.cmW.toFixed(1).replace('.', ',')} × ${dims.cmH.toFixed(1).replace('.', ',')} cm · ${posLabel}`
+                                  : posLabel;
+                              })()}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => onLogoChange && onLogoChange(null)}
+                            className="text-[10px] text-red-600 hover:text-red-800 font-medium px-1.5 py-0.5 rounded border border-red-200 bg-red-50"
+                            title="Hapus logo dari presentasi"
+                          >
+                            Hapus
+                          </button>
+                        </div>
+
+                        {/* Posisi Logo */}
+                        <div>
+                          <label className="block text-[9px] font-semibold text-gray-500 mb-1">Posisi:</label>
+                          <div className="grid grid-cols-4 gap-1">
+                            {LOGO_POSITIONS.map((pos) => {
+                              const isActive = logoConfig.position === pos.id;
+                              return (
+                                <button
+                                  key={pos.id}
+                                  type="button"
+                                  onClick={() => onLogoChange && onLogoChange({ ...logoConfig, position: pos.id })}
+                                  className={`py-1 text-[9px] rounded border font-medium transition-colors ${
+                                    isActive
+                                      ? 'bg-gray-900 text-white border-gray-900'
+                                      : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-100'
+                                  }`}
+                                  title={pos.label}
+                                >
+                                  {pos.id.replace('top-', 'Atas-').replace('bottom-', 'Bwh-').replace('left', 'Ki').replace('right', 'Ka')}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* Ukuran Logo dalam sentimeter (grid 2 kolom di ponsel) */}
+                        <div>
+                          <div className="flex items-center justify-between mb-1">
+                            <label className="text-[9px] font-semibold text-gray-500">
+                              Ukuran (slide {SLIDE_WIDTH_CM.toFixed(2).replace('.', ',')} cm):
+                            </label>
+                          </div>
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1">
+                            {LOGO_SIZES.map((sz) => {
+                              const isActive = (logoConfig.size || 'medium') === sz.id;
+                              return (
+                                <button
+                                  key={sz.id}
+                                  type="button"
+                                  onClick={() => onLogoChange && onLogoChange({ ...logoConfig, size: sz.id })}
+                                  title={`${sz.label} (${sz.cmLabel}) — ${sz.hint}`}
+                                  className={`py-1.5 px-1.5 rounded border text-left transition-colors ${
+                                    isActive
+                                      ? 'bg-gray-900 text-white border-gray-900'
+                                      : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-100'
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-1">
+                                    <span className="text-[10px] font-semibold leading-tight">{sz.label}</span>
+                                    {sz.recommended && (
+                                      <span
+                                        className={`text-[7px] px-1 py-0.2 rounded font-bold ${
+                                          isActive ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-700'
+                                        }`}
+                                      >
+                                        Disarankan
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className={`text-[9px] font-mono ${isActive ? 'text-gray-200' : 'text-gray-500'}`}>
+                                    {sz.cmLabel}
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* Opsi bingkai tipis / latar putih logo */}
+                        <label className="flex items-center gap-2 pt-1 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(logoConfig.backdropFrame)}
+                            onChange={(e) =>
+                              onLogoChange && onLogoChange({ ...logoConfig, backdropFrame: e.target.checked })
+                            }
+                            className="rounded border-gray-300 text-gray-900 focus:ring-gray-900"
+                          />
+                          <span className="text-[10px] text-gray-600">
+                            Tambah latar putih & bingkai tipis di belakang logo
+                          </span>
+                        </label>
+                      </div>
+                    ) : (
+                      <div className="text-center p-3 rounded-lg border border-dashed border-gray-300 bg-gray-50">
+                        <p className="text-[11px] text-gray-500 mb-1.5">Belum ada logo terpasang.</p>
+                        <label className="inline-block cursor-pointer px-2.5 py-1 text-xs font-semibold bg-gray-900 text-white rounded hover:bg-gray-800 transition-colors">
+                          <span>+ Unggah Logo</span>
+                          <input
+                            type="file"
+                            accept=".png,.jpg,.jpeg"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              if (!['image/png', 'image/jpeg'].includes(file.type)) {
+                                toast.error('Gunakan file PNG atau JPEG.');
+                                return;
+                              }
+                              if (file.size > 2 * 1024 * 1024) {
+                                toast.error('Ukuran file maksimal 2 MB.');
+                                return;
+                              }
+                              const reader = new FileReader();
+                              reader.onload = () => {
+                                const img = new Image();
+                                img.onload = () => {
+                                  if (onLogoChange) {
+                                    onLogoChange({
+                                      enabled: true,
+                                      dataUri: reader.result,
+                                      position: 'top-right',
+                                      size: 'medium',
+                                      originalName: file.name,
+                                      mimeType: file.type,
+                                      naturalWidth: img.naturalWidth,
+                                      naturalHeight: img.naturalHeight,
+                                    });
+                                    toast.success('Logo berhasil dipasang pada semua slide!');
+                                  }
+                                };
+                                img.src = reader.result;
+                              };
+                              reader.readAsDataURL(file);
+                            }}
+                          />
+                        </label>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 3: TEKS (TIPOGRAFI & PLACEHOLDER CONTOH) */}
+              {activeControlTab === 'text' && (
+                <div className="space-y-4">
+                  <TypographyPanel
+                    embedded={true}
+                    typographyConfig={typographyConfig}
+                    onTypographyChange={onTypographyChange}
+                    slides={editedSlides}
+                    selectedPlaceholder={selectedPlaceholder}
+                  />
+
+                  <div className="pt-3 border-t border-gray-200 space-y-2">
+                    <span className="block text-[11px] font-semibold text-gray-700">
+                      Bantu Pengisian Teks
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowPlaceholderModal(true)}
+                      className="w-full btn-secondary py-2 text-xs flex items-center justify-center gap-1.5"
+                    >
+                      <span>📋 Sisipkan Placeholder (Canva Ipsum)</span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Action Buttons Panel */}
+          {/* Action Buttons Panel (Simpan digabung ke 1 aksi + Lanjut ke Download) */}
           <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-xs space-y-2.5">
-            <div className="flex gap-2">
+            {onSaveDraft ? (
+              <button
+                type="button"
+                onClick={() => {
+                  if (onEdit) onEdit(editedSlides);
+                  onSaveDraft();
+                }}
+                className="btn-secondary w-full py-2 text-xs font-semibold flex items-center justify-center gap-1.5"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>Simpan Draft</span>
+              </button>
+            ) : (
               <button
                 type="button"
                 onClick={() => {
                   if (onEdit) onEdit(editedSlides);
                   toast.success('Perubahan berhasil disimpan');
                 }}
-                className="btn-secondary flex-1 py-2 text-xs font-semibold"
+                className="btn-secondary w-full py-2 text-xs font-semibold"
               >
                 Simpan Perubahan
-              </button>
-              <button
-                type="button"
-                onClick={handleResetCurrentSlideLayout}
-                className="btn-secondary py-2 px-3 text-xs text-gray-600 hover:text-gray-900"
-                title="Reset layout slide ini"
-              >
-                Reset Layout
-              </button>
-            </div>
-
-            {onSaveDraft && (
-              <button
-                type="button"
-                onClick={onSaveDraft}
-                className="btn-secondary w-full py-2 text-xs flex items-center justify-center gap-1.5"
-              >
-                <Save className="w-3.5 h-3.5" />
-                <span>Simpan Draft</span>
               </button>
             )}
 

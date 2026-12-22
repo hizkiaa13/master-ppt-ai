@@ -76,7 +76,8 @@ export function isCoverOrClosingLayout(layoutId = '', slideType = '', layoutCate
   const cat = String(layoutCategory || '').toLowerCase();
   const st = String(slideType || '').toLowerCase();
   if (cat === 'cover' || cat === 'closing') return true;
-  if (id.startsWith('cover-') || id.startsWith('closing-')) return true;
+  if (id === 'cover' || id === 'closing' || id.startsWith('cover-') || id.startsWith('closing-')) return true;
+  if (!id && (st === 'cover' || st === 'closing')) return true;
   if (cat === '' && (st === 'cover' || st === 'closing')) return true;
   return false;
 }

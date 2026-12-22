@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import {
   Palette,
   Image as ImageIcon,
@@ -34,9 +34,12 @@ export default function BackgroundPanel({
   embedded = false,
 }) {
   const fileInputRef = useRef(null);
+  const fileInputId = useId();
   const [isUploading, setIsUploading] = useState(false);
   const [lowResWarning, setLowResWarning] = useState(null);
   const [previousBgSnapshot, setPreviousBgSnapshot] = useState(null);
+  const [uiMode, setUiMode] = useState('solid');
+  const [isDraggingOver, setIsDraggingOver] = useState(false);
 
   const layoutId = currentSlide?.layoutId || currentSlide?.layout || '';
   const isCoverOrClosing = isCoverOrClosingLayout(
@@ -57,6 +60,11 @@ export default function BackgroundPanel({
 
   const bg = normalizeSlideBackground(currentSlide?.background);
 
+  useEffect(() => {
+    setUiMode(isCoverOrClosing && bg.type === 'image' ? 'image' : 'solid');
+    setLowResWarning(null);
+  }, [currentSlideIndex, layoutId, isCoverOrClosing, bg.type]);
+
   // Kumpulkan warna teks aktif pada slide saat ini tanpa mengubahnya diam-diam
   const activeTextColors = (currentSlide?.placeholders || [])
     .filter((p) => p.type === 'text')
@@ -70,6 +78,7 @@ export default function BackgroundPanel({
   };
 
   const handleSelectSolidMode = () => {
+    setUiMode('solid');
     if (bg.type === 'solid') return;
     commitBackgroundChange({
       ...bg,
@@ -120,6 +129,7 @@ export default function BackgroundPanel({
         setLowResWarning(null);
       }
 
+      setUiMode('image');
       commitBackgroundChange({
         type: 'image',
         color: bg.color || '#111827',
@@ -186,11 +196,26 @@ export default function BackgroundPanel({
     toast('Perubahan latar dibatalkan.');
   };
 
-  const activeMode = isCoverOrClosing && bg.type === 'image' ? 'image' : 'solid';
+  const activeMode = isCoverOrClosing ? (bg.type === 'image' ? 'image' : uiMode) : 'solid';
   const focusCss = BG_FOCUS_POSITIONS.find((p) => p.id === bg.focusPosition)?.objectPosition || '50% 50%';
 
   return (
     <div className={embedded ? 'space-y-3.5' : 'bg-white border border-gray-200 rounded-xl p-4 shadow-xs space-y-3.5'}>
+      {/* Input file selalu ter-mount di DOM agar pemilih file selalu dapat dibuka */}
+      <input
+        id={fileInputId}
+        ref={fileInputRef}
+        type="file"
+        accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) {
+            handleImageUpload(file);
+          }
+          e.target.value = '';
+        }}
+      />
       {/* Header Panel */}
       <div className="flex items-center justify-between pb-2 border-b border-gray-100">
         <div className="flex items-center gap-2">
@@ -224,6 +249,7 @@ export default function BackgroundPanel({
           disabled={!isCoverOrClosing}
           onClick={() => {
             if (!isCoverOrClosing) return;
+            setUiMode('image');
             if (bg.imageDataUri) {
               commitBackgroundChange({ ...bg, type: 'image' });
             } else {
@@ -333,9 +359,24 @@ export default function BackgroundPanel({
       {isCoverOrClosing && activeMode === 'image' && (
         <div className="space-y-3 pt-1">
           {!bg.imageDataUri ? (
-            <div
-              onClick={() => fileInputRef.current?.click()}
-              className="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center cursor-pointer hover:border-gray-500 hover:bg-gray-50 transition-all"
+            <label
+              htmlFor={fileInputId}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDraggingOver(true);
+              }}
+              onDragLeave={() => setIsDraggingOver(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDraggingOver(false);
+                const dropped = e.dataTransfer.files?.[0];
+                if (dropped) handleImageUpload(dropped);
+              }}
+              className={`block border-2 border-dashed rounded-lg p-4 text-center cursor-pointer transition-all ${
+                isDraggingOver
+                  ? 'border-gray-900 bg-gray-100'
+                  : 'border-gray-300 hover:border-gray-500 hover:bg-gray-50'
+              }`}
             >
               {isUploading ? (
                 <div className="flex flex-col items-center gap-1.5">
@@ -344,12 +385,12 @@ export default function BackgroundPanel({
                 </div>
               ) : (
                 <div className="flex flex-col items-center gap-1">
-                  <Upload className="w-5 h-5 text-gray-400" />
-                  <span className="text-xs font-semibold text-gray-800">Unggah Gambar Cover</span>
+                  <Upload className="w-5 h-5 text-gray-500" />
+                  <span className="text-xs font-semibold text-gray-800">Klik atau Seret Gambar Cover</span>
                   <span className="text-[10px] text-gray-400">JPG, PNG, WebP · Maks 5 MB</span>
                 </div>
               )}
-            </div>
+            </label>
           ) : (
             <div className="space-y-3">
               {/* Pratinjau Mini Cover 16:9 */}
@@ -365,13 +406,12 @@ export default function BackgroundPanel({
                   style={{ opacity: bg.overlayOpacity || 0 }}
                 />
                 <div className="absolute top-1.5 right-1.5 flex gap-1">
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="px-2 py-1 rounded bg-white/90 hover:bg-white text-gray-900 text-[10px] font-semibold border border-gray-200 shadow-xs"
+                  <label
+                    htmlFor={fileInputId}
+                    className="px-2 py-1 rounded bg-white/90 hover:bg-white text-gray-900 text-[10px] font-semibold border border-gray-200 shadow-xs cursor-pointer"
                   >
                     Ganti
-                  </button>
+                  </label>
                   <button
                     type="button"
                     onClick={handleRemoveImage}
@@ -433,17 +473,6 @@ export default function BackgroundPanel({
               </div>
             </div>
           )}
-
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-            className="hidden"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) handleImageUpload(file);
-            }}
-          />
         </div>
       )}
 

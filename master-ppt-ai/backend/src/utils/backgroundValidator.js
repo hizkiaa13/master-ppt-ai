@@ -6,12 +6,12 @@
  */
 
 const MAX_BG_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
-const ALLOWED_MIME_REGEX = /^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/i;
+const ALLOWED_MIME_PREFIX_REGEX = /^data:image\/(jpeg|jpg|png|webp)(?:;[^,]*)?;base64,/i;
 
 function isCoverOrClosingSlide(slide, index, totalSlides) {
   const layoutId = String(slide?.layoutId || slide?.layout || '').toLowerCase();
   const slideType = String(slide?.slideType || '').toLowerCase();
-  if (layoutId.startsWith('cover-') || layoutId.startsWith('closing-')) return true;
+  if (layoutId === 'cover' || layoutId === 'closing' || layoutId.startsWith('cover-') || layoutId.startsWith('closing-')) return true;
   if (slideType === 'cover' || slideType === 'closing') return true;
   if (!layoutId && (index === 0 || index === totalSlides - 1)) return true;
   return false;
@@ -40,14 +40,21 @@ function validateSlidesBackgrounds(slides = []) {
 
     const dataUri = bg.imageDataUri || bg.croppedDataUri;
     if (dataUri) {
-      if (typeof dataUri !== 'string' || !ALLOWED_MIME_REGEX.test(dataUri.trim())) {
+      const trimmed = typeof dataUri === 'string' ? dataUri.trim() : '';
+      if (!trimmed || !ALLOWED_MIME_PREFIX_REGEX.test(trimmed)) {
         return {
           valid: false,
           error: `Format gambar latar pada Slide ${i + 1} tidak valid. Gunakan JPG, PNG, atau WebP.`,
         };
       }
 
-      const base64Part = dataUri.trim().split(',')[1] || '';
+      const base64Part = (trimmed.split(',')[1] || '').replace(/\s+/g, '');
+      if (!base64Part || /[^A-Za-z0-9+/=]/.test(base64Part)) {
+        return {
+          valid: false,
+          error: `Data gambar latar pada Slide ${i + 1} rusak atau tidak valid.`,
+        };
+      }
       const approxBytes = Buffer.byteLength(base64Part, 'base64');
       if (approxBytes > MAX_BG_IMAGE_BYTES) {
         return {

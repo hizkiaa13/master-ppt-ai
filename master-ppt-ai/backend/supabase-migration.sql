@@ -129,3 +129,15 @@ CREATE INDEX IF NOT EXISTS idx_admin_access_logs_created_at ON admin_access_logs
 ALTER TABLE admin_access_logs ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS admin_access_logs_all ON admin_access_logs;
 CREATE POLICY admin_access_logs_all ON admin_access_logs FOR ALL USING (true) WITH CHECK (true);
+
+-- Migration: Pengaturan sistem dinamis terenkripsi (API Key & Model Gemini dari Panel Admin)
+CREATE TABLE IF NOT EXISTS system_settings (
+  setting_key TEXT PRIMARY KEY,
+  encrypted_value TEXT NOT NULL,
+  updated_by TEXT,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE system_settings ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS system_settings_all ON system_settings;
+CREATE POLICY system_settings_all ON system_settings FOR ALL USING (true) WITH CHECK (true);

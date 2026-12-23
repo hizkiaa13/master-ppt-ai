@@ -1,4 +1,11 @@
 const { supabase } = require('../config/supabase');
+const {
+  maskApiKey,
+  getEffectiveAiConfig,
+  saveAiConfig,
+  resetAiConfig,
+  testGeminiConnection,
+} = require('../services/aiConfigService');
 
 const AI_CHECK_COOLDOWN_MS = 60 * 1000;
 let lastAiCheckCache = null;
@@ -15,17 +22,6 @@ function parseJSON(str, fallback = null) {
   } catch {
     return fallback;
   }
-}
-
-function maskApiKey(apiKey) {
-  if (!apiKey || apiKey === 'your_gemini_api_key_here' || apiKey.trim() === '') {
-    return 'Belum dikonfigurasi';
-  }
-  const clean = apiKey.trim();
-  if (clean.length <= 8) {
-    return `${clean.slice(0, 2)}••••`;
-  }
-  return `${clean.slice(0, 4)}••••${clean.slice(-4)}`;
 }
 
 function maskEmail(email) {
@@ -174,188 +170,214 @@ async function checkAiHealth(req, res, deps = {}) {
     });
   }
 
-  const apiKey = deps.apiKey !== undefined ? deps.apiKey : process.env.GEMINI_API_KEY;
-  const modelName = deps.modelName || process.env.GEMINI_MODEL || 'gemini-2.0-flash';
-  const fetchFn = deps.fetchFn || global.fetch;
-  const checkedAt = new Date().toISOString();
-  const maskedKey = maskApiKey(apiKey);
+  const dbClient = deps.supabase || supabase;
+  const effectiveConfig =
+    deps.apiKey !== undefined || deps.modelName !== undefined
+      ? {
+          apiKey: deps.apiKey !== undefined ? deps.apiKey : process.env.GEMINI_API_KEY,
+          model: deps.modelName || process.env.GEMINI_MODEL || 'gemini-2.0-flash',
+          source: { apiKey: 'env', model: 'env' },
+          updatedAt: null,
+          updatedBy: null,
+        }
+      : await getEffectiveAiConfig(dbClient);
 
-  if (!apiKey || apiKey === 'your_gemini_api_key_here' || apiKey.trim() === '') {
-    const payload = {
-      status: 'error',
-      label: 'Bermasalah',
-      model: modelName,
-      maskedKey,
-      responseTimeMs: 0,
-      checkedAt,
-      message: 'GEMINI_API_KEY belum dikonfigurasi pada server.',
-      quotaInfo: 'Tidak tersedia',
-    };
-    lastAiCheckCache = { checkedAtMs: nowMs, payload };
+  const testResult = await testGeminiConnection({
+    apiKey: effectiveConfig.apiKey,
+    model: effectiveConfig.model,
+    fetchFn: deps.fetchFn || global.fetch,
+    timeoutMs: deps.timeoutMs || 15000,
+  });
+
+  const payload = {
+    status: testResult.status,
+    label: testResult.label,
+    model: testResult.model,
+    maskedKey: testResult.maskedKey,
+    responseTimeMs: testResult.responseTimeMs,
+    checkedAt: testResult.checkedAt,
+    message: testResult.message,
+    quotaInfo: testResult.quotaInfo,
+    source: effectiveConfig.source,
+    updatedAt: effectiveConfig.updatedAt || null,
+    updatedBy: effectiveConfig.updatedBy ? maskEmail(effectiveConfig.updatedBy) : null,
+  };
+
+  lastAiCheckCache = { checkedAtMs: nowMs, payload };
+  return res.json({
+    success: true,
+    data: {
+      ...payload,
+      cached: false,
+      cooldownSeconds: 60,
+      cooldownRemainingSeconds: 60,
+      nextAllowedAt: new Date(nowMs + AI_CHECK_COOLDOWN_MS).toISOString(),
+    },
+  });
+}
+
+/**
+ * GET /api/admin/settings/ai
+ * Mengembalikan konfigurasi API Gemini aktif secara tersamar (tanpa kunci utuh)
+ */
+async function getAiSettings(req, res, deps = {}) {
+  const dbClient = deps.supabase || supabase;
+  try {
+    const config = await getEffectiveAiConfig(dbClient, { bypassCache: true });
     return res.json({
       success: true,
       data: {
-        ...payload,
-        cached: false,
-        cooldownSeconds: 60,
-        cooldownRemainingSeconds: 60,
-        nextAllowedAt: new Date(nowMs + AI_CHECK_COOLDOWN_MS).toISOString(),
+        maskedKey: maskApiKey(config.apiKey),
+        hasApiKey: Boolean(config.apiKey && config.apiKey !== 'your_gemini_api_key_here'),
+        model: config.model || 'gemini-2.0-flash',
+        source: config.source,
+        updatedAt: config.updatedAt || null,
+        updatedBy: config.updatedBy ? maskEmail(config.updatedBy) : null,
+        tableReady: config.tableReady !== false,
       },
+    });
+  } catch (error) {
+    console.error('Get AI settings error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Gagal memuat konfigurasi API Gemini.',
     });
   }
+}
 
-  const startedNs = process.hrtime.bigint();
-  const timeoutMs = deps.timeoutMs || 15000;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+/**
+ * PUT /api/admin/settings/ai
+ * Mengubah/memperbarui API key dan/atau model Gemini dari Panel Admin
+ */
+async function updateAiSettings(req, res, deps = {}) {
+  const dbClient = deps.supabase || supabase;
+  const fetchFn = deps.fetchFn || global.fetch;
 
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      modelName
-    )}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
+    const rawApiKey = typeof req.body?.apiKey === 'string' ? req.body.apiKey.trim() : '';
+    const rawModel = typeof req.body?.model === 'string' ? req.body.model.trim() : '';
+    const validateBeforeSave = req.body?.validateBeforeSave !== false;
+    const forceSave = Boolean(req.body?.forceSave);
 
-    const response = await fetchFn(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: controller.signal,
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: 'Balas tepat satu kata: OK' }] }],
-        generationConfig: { maxOutputTokens: 8, temperature: 0 },
-      }),
-    });
-
-    clearTimeout(timer);
-    const responseTimeMs = Math.max(1, Math.round(Number(process.hrtime.bigint() - startedNs) / 1e6));
-
-    const headerRemaining =
-      response.headers?.get?.('x-ratelimit-remaining') ||
-      response.headers?.get?.('x-ratelimit-remaining-requests') ||
-      null;
-    const quotaInfo = headerRemaining
-      ? `Sisa limit header: ${headerRemaining}`
-      : 'Tidak tersedia dari API penyedia (cek Google AI Studio)';
-
-    const rawBody = await response.json().catch(() => ({}));
-
-    if (!response.ok) {
-      const apiErrMsg = rawBody?.error?.message || `HTTP ${response.status}`;
-      const isQuota = response.status === 429 || /quota|rate|limit/i.test(apiErrMsg);
-      const isInvalidKey =
-        response.status === 400 ||
-        response.status === 401 ||
-        response.status === 403 ||
-        /api key|invalid|permission/i.test(apiErrMsg);
-
-      const friendlyMessage = isQuota
-        ? `Kuota atau batas permintaan Gemini API habis: ${apiErrMsg}`
-        : isInvalidKey
-        ? `API key Gemini tidak valid atau ditolak: ${apiErrMsg}`
-        : `Permintaan uji Gemini gagal (${response.status}): ${apiErrMsg}`;
-
-      const payload = {
-        status: 'error',
-        label: 'Bermasalah',
-        model: modelName,
-        maskedKey,
-        responseTimeMs,
-        checkedAt,
-        message: friendlyMessage,
-        quotaInfo: isQuota ? 'Kuota habis / terkena rate limit (429)' : quotaInfo,
-      };
-      lastAiCheckCache = { checkedAtMs: nowMs, payload };
-      return res.json({
-        success: true,
-        data: {
-          ...payload,
-          cached: false,
-          cooldownSeconds: 60,
-          cooldownRemainingSeconds: 60,
-          nextAllowedAt: new Date(nowMs + AI_CHECK_COOLDOWN_MS).toISOString(),
-        },
+    if (!rawApiKey && !rawModel) {
+      return res.status(400).json({
+        success: false,
+        message: 'Masukkan API key baru atau nama model Gemini yang ingin diperbarui.',
       });
     }
 
-    const candidateText =
-      rawBody?.candidates?.[0]?.content?.parts
-        ?.map((p) => p.text || '')
-        .join('')
-        .trim() || '';
-
-    if (!candidateText) {
-      const payload = {
-        status: 'error',
-        label: 'Bermasalah',
-        model: modelName,
-        maskedKey,
-        responseTimeMs,
-        checkedAt,
-        message: 'Gemini merespons tanpa keluaran teks.',
-        quotaInfo,
-      };
-      lastAiCheckCache = { checkedAtMs: nowMs, payload };
-      return res.json({
-        success: true,
-        data: {
-          ...payload,
-          cached: false,
-          cooldownSeconds: 60,
-          cooldownRemainingSeconds: 60,
-          nextAllowedAt: new Date(nowMs + AI_CHECK_COOLDOWN_MS).toISOString(),
-        },
+    if (rawApiKey && (rawApiKey === 'your_gemini_api_key_here' || rawApiKey.length < 16 || /\s/.test(rawApiKey))) {
+      return res.status(400).json({
+        success: false,
+        message: 'Format API key tidak valid. Pastikan tidak ada spasi dan panjang kunci lengkap.',
       });
     }
 
-    const isSlow = responseTimeMs > 10000;
-    const payload = {
-      status: isSlow ? 'slow' : 'normal',
-      label: isSlow ? 'Lambat' : 'Normal',
-      model: modelName,
-      maskedKey,
-      responseTimeMs,
-      checkedAt,
-      message: isSlow
-        ? `Respons Gemini diterima namun melebihi 10 detik (${responseTimeMs} ms).`
-        : 'API Key Gemini aktif dan merespons dengan baik.',
-      quotaInfo,
-    };
+    if (rawModel && !/^[a-zA-Z0-9._-]{3,80}$/.test(rawModel)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Nama model Gemini tidak valid.',
+      });
+    }
 
-    lastAiCheckCache = { checkedAtMs: nowMs, payload };
+    const currentConfig = await getEffectiveAiConfig(dbClient, { bypassCache: true });
+    const candidateKey = rawApiKey || currentConfig.apiKey;
+    const candidateModel = rawModel || currentConfig.model;
+
+    if (!candidateKey) {
+      return res.status(400).json({
+        success: false,
+        message: 'API key Gemini wajib diisi karena belum ada kunci aktif di server.',
+      });
+    }
+
+    let testResult = null;
+    if (validateBeforeSave && !forceSave) {
+      testResult = await testGeminiConnection({
+        apiKey: candidateKey,
+        model: candidateModel,
+        fetchFn,
+        timeoutMs: deps.timeoutMs || 15000,
+      });
+
+      if (!testResult.ok) {
+        return res.status(400).json({
+          success: false,
+          message: testResult.message || 'Koneksi dengan API key / model baru gagal diuji.',
+          data: {
+            testResult,
+            canForceSave: true,
+          },
+        });
+      }
+    }
+
+    const saved = await saveAiConfig(
+      {
+        apiKey: rawApiKey || undefined,
+        model: rawModel || undefined,
+        adminEmail: req.user?.email || 'admin',
+      },
+      dbClient
+    );
+
+    resetAiHealthCache();
+
     return res.json({
       success: true,
+      message: 'Konfigurasi API Gemini berhasil diperbarui dan langsung aktif.',
       data: {
-        ...payload,
-        cached: false,
-        cooldownSeconds: 60,
-        cooldownRemainingSeconds: 60,
-        nextAllowedAt: new Date(nowMs + AI_CHECK_COOLDOWN_MS).toISOString(),
+        maskedKey: maskApiKey(saved.apiKey),
+        hasApiKey: Boolean(saved.apiKey),
+        model: saved.model,
+        source: saved.source,
+        updatedAt: saved.updatedAt,
+        updatedBy: saved.updatedBy ? maskEmail(saved.updatedBy) : null,
+        testResult,
       },
     });
-  } catch (err) {
-    clearTimeout(timer);
-    const responseTimeMs = Math.max(1, Math.round(Number(process.hrtime.bigint() - startedNs) / 1e6));
-    const isAbort = err.name === 'AbortError';
-    const payload = {
-      status: 'error',
-      label: 'Bermasalah',
-      model: modelName,
-      maskedKey,
-      responseTimeMs,
-      checkedAt,
-      message: isAbort
-        ? 'Permintaan uji ke Gemini API melebihi batas waktu (timeout).'
-        : `Gagal menghubungi Gemini API: ${err.message}`,
-      quotaInfo: 'Tidak tersedia',
-    };
-    lastAiCheckCache = { checkedAtMs: nowMs, payload };
+  } catch (error) {
+    if (error.code === 'TABLE_MISSING') {
+      return res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+    }
+    console.error('Update AI settings error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Gagal menyimpan konfigurasi API Gemini.',
+    });
+  }
+}
+
+/**
+ * DELETE /api/admin/settings/ai
+ * Menghapus override database dan mengembalikan ke GEMINI_API_KEY / GEMINI_MODEL bawaan server (.env)
+ */
+async function resetAiSettings(req, res, deps = {}) {
+  const dbClient = deps.supabase || supabase;
+  try {
+    const restored = await resetAiConfig(dbClient);
+    resetAiHealthCache();
+
     return res.json({
       success: true,
+      message: 'Konfigurasi API Gemini dikembalikan ke pengaturan bawaan server (.env).',
       data: {
-        ...payload,
-        cached: false,
-        cooldownSeconds: 60,
-        cooldownRemainingSeconds: 60,
-        nextAllowedAt: new Date(nowMs + AI_CHECK_COOLDOWN_MS).toISOString(),
+        maskedKey: maskApiKey(restored.apiKey),
+        hasApiKey: Boolean(restored.apiKey && restored.apiKey !== 'your_gemini_api_key_here'),
+        model: restored.model,
+        source: restored.source,
+        updatedAt: null,
+        updatedBy: null,
       },
+    });
+  } catch (error) {
+    console.error('Reset AI settings error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Gagal mengembalikan pengaturan API ke bawaan server.',
     });
   }
 }
@@ -946,6 +968,9 @@ async function getAdminAccessLogs(req, res, deps = {}) {
 module.exports = {
   checkDatabaseHealth,
   checkAiHealth,
+  getAiSettings,
+  updateAiSettings,
+  resetAiSettings,
   getAdminStats,
   getAdminUsers,
   getAdminContent,

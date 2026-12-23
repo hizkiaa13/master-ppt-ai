@@ -3,6 +3,7 @@ require("dotenv").config({ path: path.resolve(__dirname, "../../.env") });
 require("dotenv").config();
 
 const { GoogleGenerativeAI } = require("@google/generative-ai");
+const { getEffectiveAiConfig } = require("./aiConfigService");
 const { buildMasterPrompt, buildSingleSlideRetryPrompt } = require("../prompts/masterPrompt");
 const { buildRegenerateSlidePrompt } = require("../prompts/regenerateSlidePrompt");
 const {
@@ -467,7 +468,8 @@ async function generateCopywriting(input) {
   const effectiveSlideCount = Math.min(Math.max(parseInt(slideCount) || 5, 1), 15);
   const isEn = (outputLanguage || "id").toLowerCase() === "en";
 
-  const apiKey = process.env.GEMINI_API_KEY;
+  const aiConfig = await getEffectiveAiConfig();
+  const apiKey = aiConfig.apiKey;
 
   if (!apiKey || apiKey === "your_gemini_api_key_here" || apiKey.trim() === "") {
     console.warn("GEMINI_API_KEY tidak dikonfigurasi. Menggunakan rule-based fallback.");
@@ -481,7 +483,7 @@ async function generateCopywriting(input) {
     });
   }
 
-  const configuredModel = process.env.GEMINI_MODEL;
+  const configuredModel = aiConfig.model || process.env.GEMINI_MODEL;
   const candidateModels = [
     configuredModel,
     "gemini-2.0-flash",
@@ -732,11 +734,12 @@ async function regenerateSlideContent({
     });
   };
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (apiKey) {
+  const aiConfig = await getEffectiveAiConfig();
+  const apiKey = aiConfig.apiKey;
+  if (apiKey && apiKey !== "your_gemini_api_key_here") {
     const genAI = new GoogleGenerativeAI(apiKey);
     const candidateModels = [
-      process.env.GEMINI_MODEL,
+      aiConfig.model || process.env.GEMINI_MODEL,
       "gemini-2.5-flash",
       "gemini-2.0-flash",
       "gemini-1.5-flash",

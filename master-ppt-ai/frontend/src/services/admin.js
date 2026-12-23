@@ -11,6 +11,21 @@ export const adminService = {
     return res.data;
   },
 
+  async getAiSettings() {
+    const res = await api.get('/admin/settings/ai');
+    return res.data;
+  },
+
+  async updateAiSettings(payload) {
+    const res = await api.put('/admin/settings/ai', payload);
+    return res.data;
+  },
+
+  async resetAiSettings() {
+    const res = await api.delete('/admin/settings/ai');
+    return res.data;
+  },
+
   async getStats() {
     const res = await api.get('/admin/stats');
     return res.data;

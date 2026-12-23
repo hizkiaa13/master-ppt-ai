@@ -11,6 +11,7 @@ import {
   Download,
   Search,
   Eye,
+  EyeOff,
   X,
   AlertCircle,
   Clock,
@@ -21,6 +22,8 @@ import {
   ArrowUpDown,
   Shield,
   Lock,
+  Check,
+  RotateCcw,
 } from 'lucide-react';
 
 function formatDateTime(isoStr) {
@@ -200,6 +203,17 @@ export default function AdminPage() {
   const [accessLogs, setAccessLogs] = useState([]);
   const [logsLoading, setLogsLoading] = useState(false);
 
+  // AI settings (dynamic encrypted API key & model override)
+  const [aiSettings, setAiSettings] = useState(null);
+  const [apiKeyInput, setApiKeyInput] = useState('');
+  const [showApiKeyInput, setShowApiKeyInput] = useState(false);
+  const [modelPreset, setModelPreset] = useState('gemini-2.0-flash');
+  const [customModelInput, setCustomModelInput] = useState('');
+  const [validateBeforeSave, setValidateBeforeSave] = useState(true);
+  const [savingAiSettings, setSavingAiSettings] = useState(false);
+  const [aiSettingsError, setAiSettingsError] = useState(null);
+  const [canForceSaveAi, setCanForceSaveAi] = useState(false);
+
   const isMountedRef = useRef(true);
 
   const fetchDbHealth = useCallback(async () => {
@@ -339,6 +353,27 @@ export default function AdminPage() {
     }
   }, []);
 
+  const fetchAiSettings = useCallback(async () => {
+    try {
+      const res = await adminService.getAiSettings();
+      if (!isMountedRef.current) return;
+      if (res?.success) {
+        setAiSettings(res.data);
+        const m = res.data?.model || 'gemini-2.0-flash';
+        const presets = ['gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-2.5-flash', 'gemini-1.5-flash'];
+        if (presets.includes(m)) {
+          setModelPreset(m);
+          setCustomModelInput('');
+        } else {
+          setModelPreset('custom');
+          setCustomModelInput(m);
+        }
+      }
+    } catch {
+      // Handled silently if optional
+    }
+  }, []);
+
   // Initial load + 60s auto-poll for DB health while page is open
   useEffect(() => {
     isMountedRef.current = true;
@@ -375,8 +410,83 @@ export default function AdminPage() {
   }, [activeTab, fetchContentList]);
 
   useEffect(() => {
-    if (activeTab === 'health') fetchLogs();
-  }, [activeTab, fetchLogs]);
+    if (activeTab === 'health') {
+      fetchLogs();
+      fetchAiSettings();
+    }
+  }, [activeTab, fetchLogs, fetchAiSettings]);
+
+  const handleSaveAiSettings = async (forceSave = false) => {
+    const selectedModel = modelPreset === 'custom' ? customModelInput.trim() : modelPreset;
+    const trimmedKey = apiKeyInput.trim();
+
+    if (!trimmedKey && !selectedModel) {
+      toast.error('Masukkan API key baru atau pilih model Gemini.');
+      return;
+    }
+
+    setSavingAiSettings(true);
+    setAiSettingsError(null);
+    setCanForceSaveAi(false);
+
+    try {
+      const res = await adminService.updateAiSettings({
+        apiKey: trimmedKey || undefined,
+        model: selectedModel || undefined,
+        validateBeforeSave,
+        forceSave,
+      });
+
+      if (res?.success) {
+        setApiKeyInput('');
+        setShowApiKeyInput(false);
+        setAiSettings(res.data);
+        setAiCooldownLeft(0);
+        if (res.data?.testResult) {
+          setAiHealth((prev) => ({
+            ...prev,
+            ...res.data.testResult,
+            source: res.data.source,
+            updatedAt: res.data.updatedAt,
+            updatedBy: res.data.updatedBy,
+          }));
+        } else {
+          fetchAiHealth(false);
+        }
+        fetchLogs();
+        toast.success(res.message || 'API Gemini berhasil diperbarui.');
+      }
+    } catch (err) {
+      const resp = err?.response?.data;
+      setAiSettingsError(resp?.message || 'Gagal memperbarui konfigurasi API Gemini.');
+      setCanForceSaveAi(Boolean(resp?.data?.canForceSave));
+      toast.error(resp?.message || 'Gagal menyimpan konfigurasi API.');
+    } finally {
+      setSavingAiSettings(false);
+    }
+  };
+
+  const handleResetAiSettings = async () => {
+    setSavingAiSettings(true);
+    setAiSettingsError(null);
+    setCanForceSaveAi(false);
+    try {
+      const res = await adminService.resetAiSettings();
+      if (res?.success) {
+        setApiKeyInput('');
+        setAiSettings(res.data);
+        setAiCooldownLeft(0);
+        await fetchAiSettings();
+        await fetchAiHealth(false);
+        fetchLogs();
+        toast.success(res.message || 'Konfigurasi dikembalikan ke bawaan server.');
+      }
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Gagal mereset konfigurasi API.');
+    } finally {
+      setSavingAiSettings(false);
+    }
+  };
 
   const handleOpenDetail = async (type, id) => {
     setDetailModalOpen(true);
@@ -582,9 +692,13 @@ export default function AdminPage() {
                   </div>
 
                   <div className="flex items-center justify-between pt-3 border-t border-gray-200 gap-2">
-                    <span className="text-[10px] text-gray-500 truncate">
-                      {aiCooldownLeft > 0 ? `Batas uji: ${aiCooldownLeft} dtk` : `Dicek: ${formatDateTime(aiHealth?.checkedAt)}`}
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setTab('health')}
+                      className="text-[11px] font-semibold text-gray-900 hover:underline truncate"
+                    >
+                      Ganti API Key →
+                    </button>
                     <button
                       type="button"
                       onClick={() => fetchAiHealth(true)}
@@ -1263,6 +1377,156 @@ export default function AdminPage() {
                       : 'Uji Koneksi Gemini'}
                   </span>
                 </button>
+              </div>
+            </div>
+
+            {/* Form Ganti API Key & Model Gemini (Terenkripsi di Supabase) */}
+            <div className="bg-white border border-gray-200 rounded-xl p-5 sm:p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-gray-100">
+                <div>
+                  <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                    <KeyRound className="w-4 h-4 text-gray-900" />
+                    <span>Kelola API Key & Model Google Gemini</span>
+                  </h3>
+                  <p className="text-xs text-gray-600 mt-0.5">
+                    API key disimpan terenkripsi (AES-256-GCM) di basis data dan langsung aktif untuk seluruh generasi slide tanpa perlu redeploy.
+                  </p>
+                </div>
+                <span className="text-[11px] font-medium px-2.5 py-1 rounded bg-[#F9FAFB] border border-gray-200 text-gray-700 shrink-0">
+                  Sumber aktif:{' '}
+                  <strong className="text-gray-900">
+                    {aiSettings?.source?.apiKey === 'database' ? 'Panel Admin (Database)' : 'Server (.env)'}
+                  </strong>
+                </span>
+              </div>
+
+              {aiSettings && aiSettings.tableReady === false && (
+                <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>
+                    Tabel <code className="font-mono font-semibold">system_settings</code> belum tersedia di Supabase. Jalankan blok SQL terbaru dari <code className="font-mono">backend/supabase-migration.sql</code> di Supabase SQL Editor agar API key baru dapat disimpan.
+                  </span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                    API Key Gemini Baru
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showApiKeyInput ? 'text' : 'password'}
+                      value={apiKeyInput}
+                      onChange={(e) => {
+                        setApiKeyInput(e.target.value);
+                        setAiSettingsError(null);
+                      }}
+                      autoComplete="off"
+                      placeholder={`Saat ini: ${aiSettings?.maskedKey || aiHealth?.maskedKey || 'Belum diset'}`}
+                      className="w-full px-3.5 py-2 pr-10 text-xs font-mono bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-gray-900"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowApiKeyInput((prev) => !prev)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
+                      title={showApiKeyInput ? 'Sembunyikan' : 'Tampilkan'}
+                    >
+                      {showApiKeyInput ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-gray-500 mt-1">
+                    Kosongkan jika hanya ingin mengganti nama model. Kunci utuh tidak pernah ditampilkan ulang.
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="block text-xs font-semibold text-gray-700">
+                    Model Gemini Aktif
+                  </label>
+                  <select
+                    value={modelPreset}
+                    onChange={(e) => {
+                      setModelPreset(e.target.value);
+                      setAiSettingsError(null);
+                    }}
+                    className="w-full px-3 py-2 text-xs bg-white border border-gray-300 rounded-lg font-medium text-gray-900"
+                  >
+                    <option value="gemini-2.0-flash">gemini-2.0-flash (Disarankan)</option>
+                    <option value="gemini-2.0-flash-lite">gemini-2.0-flash-lite (Lebih Ringan)</option>
+                    <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+                    <option value="gemini-1.5-flash">gemini-1.5-flash</option>
+                    <option value="custom">Model Kustom...</option>
+                  </select>
+
+                  {modelPreset === 'custom' && (
+                    <input
+                      type="text"
+                      value={customModelInput}
+                      onChange={(e) => setCustomModelInput(e.target.value)}
+                      placeholder="Contoh: gemini-2.5-flash-lite"
+                      className="w-full px-3 py-2 text-xs font-mono bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-gray-900"
+                    />
+                  )}
+                </div>
+              </div>
+
+              <label className="inline-flex items-center gap-2 text-xs text-gray-700 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={validateBeforeSave}
+                  onChange={(e) => setValidateBeforeSave(e.target.checked)}
+                  className="rounded border-gray-300 text-gray-900 focus:ring-gray-900"
+                />
+                <span>Uji koneksi ke Google Gemini API terlebih dahulu sebelum menyimpan (direkomendasikan)</span>
+              </label>
+
+              {aiSettingsError && (
+                <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 space-y-2">
+                  <p>{aiSettingsError}</p>
+                  {canForceSaveAi && (
+                    <button
+                      type="button"
+                      disabled={savingAiSettings}
+                      onClick={() => handleSaveAiSettings(true)}
+                      className="px-3 py-1.5 rounded bg-white border border-red-300 text-red-800 font-semibold hover:bg-red-100 text-[11px]"
+                    >
+                      Simpan Paksa Tanpa Lolos Uji Koneksi
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-gray-100">
+                <div className="text-[11px] text-gray-500">
+                  {aiSettings?.updatedAt
+                    ? `Diubah oleh ${aiSettings.updatedBy || 'admin'} pada ${formatDateTime(aiSettings.updatedAt)}`
+                    : 'Menggunakan nilai default dari Environment Variable server.'}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {(aiSettings?.source?.apiKey === 'database' || aiSettings?.source?.model === 'database') && (
+                    <button
+                      type="button"
+                      disabled={savingAiSettings}
+                      onClick={handleResetAiSettings}
+                      className="px-3.5 py-2 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 inline-flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Reset ke Bawaan Server (.env)</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={savingAiSettings}
+                    onClick={() => handleSaveAiSettings(false)}
+                    className="px-4 py-2 rounded-lg bg-gray-900 hover:bg-gray-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    <span>{savingAiSettings ? 'Memproses...' : 'Simpan & Terapkan API'}</span>
+                  </button>
+                </div>
               </div>
             </div>
 

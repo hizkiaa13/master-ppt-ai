@@ -99,10 +99,21 @@ Diadaptasi secara presisi dari katalog master 202 halaman *Base Layout Presentas
 - **Desain Base Master**: Latar belakang slide putih bersih (`#FFFFFF`), tipografi heading hitam pekat (`#000000` / `#111827`), body abu gelap (`#1F2937` / `#374151`), dan garis/kartu netral (`#E5E7EB`).
 - **Canva Ipsum Toolkit**: Menggunakan standar entitas resmi dari panduan 18 halaman Canva Ipsum untuk alamat, kontak, email, dan situs web resmi (Indonesia & Internasional), dilengkapi modal *"📋 Sisipkan Placeholder"*.
 
-### 13. 🖼️ Fitur Logo Presentasi Global, Ekspor PPTX Native, & Draft Autosave
-- **Logo Presentasi Global (Opsional)**: Unggah logo PNG/JPEG dengan pilihan posisi (kiri atas, kanan atas, kiri bawah, kanan bawah), ukuran (kecil, sedang, besar), peringatan anti-tabrakan area teks, dan penyematan resolusi tinggi ke file `.pptx`.
-- **Ekspor PPTX Native (PptxGenJS v4)**: Menghasilkan berkas `.pptx` 16:9 kompatibel penuh dengan Microsoft PowerPoint dan Google Slides.
+### 13. 🖼️ Logo Sentimeter Global, Latar Belakang Slide, & Ekspor PPTX Native
+- **Logo Presentasi Global (`LogoUploader.jsx`)**: Unggah logo PNG/JPEG dengan ukuran dalam satuan **sentimeter** (*Kecil* `2,5 cm`, *Sedang* `3,8 cm` — Disarankan, *Besar* `5,0 cm`), batas tinggi maksimal `15%` untuk logo tegak/persegi, posisi 4 sudut, opsi bingkai latar putih, peringatan anti-tabrakan area teks, dan konversi inci otomatis di belakang layar saat ekspor `.pptx`.
+- **Pengaturan Latar Belakang Slide (`BackgroundPanel.jsx`)**:
+  - **Warna Solid (Semua Slide)**: 5 preset monokrom + pemilih warna bebas, berlaku untuk *Hanya Slide Ini* atau *Semua Slide Isi*.
+  - **Gambar Latar (Khusus Cover Depan & Cover Belakang)**: Unggah JPG, PNG, atau WebP (maks 5 MB, divalidasi di client & backend), pemotongan penuh 16:9 sesuai 5 posisi fokus (`Tengah`, `Atas`, `Bawah`, `Kiri`, `Kanan`), lapisan gelap transparan, serta peringatan resolusi kecil.
+  - **Keterbacaan & Keamanan Perubahan**: Pemeriksaan kontras WCAG otomatis tanpa mengubah warna teks pengguna secara diam-diam, serta dialog konfirmasi bila cover bergambar diubah ke slide isi.
+- **Panel Edit 3 Tab Terpadu (`SlidePreview.jsx`)**: Kontrol kanan dirapikan ke 3 tab (**Layout**, **Latar & Logo**, **Teks**) dengan satu daftar slide horizontal terpadu.
+- **Ekspor PPTX Native (PptxGenJS v4)**: Menyematkan gambar latar cover, lapisan gelap, logo, tipografi, dan tata letak kartu ke berkas `.pptx` 16:9 tanpa tautan eksternal.
 - **Draft & Autosave**: Autosave periodik, shortcut `Ctrl+S` / `Cmd+S`, dan proteksi konfirmasi keluar.
+
+### 14. 🛡️ Peran Admin, Pemantauan Kesehatan Sistem, & Pengelolaan API Key (`/admin`)
+- **Kontrol Akses Berbasis Peran (`role`)**: Kolom `role` (`user` / `admin`) di `ppt_users`, penjagaan route backend oleh `adminAuthMiddleware` (penolakan `403` + pencatatan log ke `admin_access_logs`), serta pengalihan rute `/admin` di frontend (`AdminRoute`).
+- **Pemantauan Kesehatan Basis Data & Gemini API**: Pengukuran latensi Supabase (polling otomatis tiap 60 detik saat halaman terbuka, batas `Normal < 300ms`, `Lambat 300–1000ms`, `Bermasalah > 1000ms`), pengujian API Google Gemini dengan key tersamar dan cooldown 1 menit.
+- **Pengaturan API Key & Model Dinamis (`aiConfigService.js` + `aiModels.js`)**: Admin dapat mengganti API key dan model Gemini (`gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-helium`, atau kustom) langsung dari `/admin?tab=health` — tersimpan terenkripsi **AES-256-GCM** di tabel `system_settings` dan aktif tanpa redeploy.
+- **Statistik & Konten Lintas Pengguna (Baca-Saja)**: Grafik pendaftaran 30 hari, daftar pengguna tersamar, daftar master & draft terfilter + pagination + modal ringkasan baca-saja + ekspor CSV aman tanpa data sensitif.
 
 ---
 
@@ -141,30 +152,37 @@ master-ppt-ai/
 ├── backend/
 │   ├── src/
 │   │   ├── controllers/
-│   │   │   ├── aiController.js           # Controller AI generate & regenerate slide
-│   │   │   ├── authController.js         # Controller autentikasi (register, login)
-│   │   │   ├── draftController.js        # Controller CRUD draft presentasi
+│   │   │   ├── adminController.js        # Controller admin (health DB/AI, settings AI, stats, konten, CSV, logs)
+│   │   │   ├── aiController.js           # Controller AI generate & regenerate slide (+ meta model)
+│   │   │   ├── authController.js         # Controller autentikasi (register, login, logout, getMe)
+│   │   │   ├── draftController.js        # Controller CRUD draft presentasi + validasi latar
 │   │   │   ├── historyController.js      # Controller riwayat master (save, list, delete, download)
 │   │   │   ├── pptxController.js         # Controller generate, preview, update, finalize, download PPTX
 │   │   │   ├── themeController.js        # Controller tema presentasi
-│   │   │   └── userController.js         # Controller profil pengguna
+│   │   │   └── userController.js         # Controller profil & ubah sandi pengguna
 │   │   ├── middleware/
+│   │   │   ├── adminAuth.js              # Middleware peran admin (403 guard) & pencatatan audit log
 │   │   │   ├── auth.js                   # Middleware JWT authentication
 │   │   │   └── validation.js             # Middleware validasi input
 │   │   ├── prompts/
 │   │   │   ├── masterPrompt.js           # Master prompt generator (Auto AI & Manual Layout)
 │   │   │   └── regenerateSlidePrompt.js  # Prompt khusus regenerasi poin/sub-bab saat layout berubah
 │   │   ├── routes/
+│   │   │   ├── admin.js                  # Route /api/admin (health, settings AI, stats, users, content, logs)
 │   │   │   ├── ai.js                     # Route /api/ai (generate + regenerate-slide)
-│   │   │   ├── auth.js                   # Route /api/auth (register, login)
+│   │   │   ├── auth.js                   # Route /api/auth (register, login, logout, me)
 │   │   │   ├── draft.js                  # Route /api/drafts (CRUD draft)
 │   │   │   ├── history.js                # Route /api/history (save, list, detail, delete, download)
 │   │   │   ├── pptx.js                   # Route /api/pptx (generate, preview, update, finalize, download)
 │   │   │   ├── theme.js                  # Route /api/themes
 │   │   │   └── user.js                   # Route /api/user (profil)
+│   │   ├── scripts/
+│   │   │   └── seedAdmin.js              # Skrip seed akun admin awal berbasis env ADMIN_EMAIL/ADMIN_PASSWORD
 │   │   ├── services/
-│   │   │   └── aiService.js              # Layanan AI: generateCopywriting, regenerateSlideContent, fallback
+│   │   │   ├── aiConfigService.js        # Manajemen konfigurasi API Key & Model terenkripsi AES-256-GCM
+│   │   │   └── aiService.js              # Layanan AI: generateCopywriting, regenerateSlideContent, retry, fallback
 │   │   ├── utils/
+│   │   │   ├── backgroundValidator.js    # Validasi server format (JPG/PNG/WebP), ukuran 5 MB, & aturan cover
 │   │   │   ├── topicSubtopicsGenerator.js # Generator sub-bab dinamis berbasis kata kunci topik (Node.js)
 │   │   │   ├── slideContentValidator.js  # Validasi slide & deteksi dummy text (30+ pola regex)
 │   │   │   ├── layoutCatalog.js          # 189 Layout katalog lengkap dari PDF
@@ -178,6 +196,7 @@ master-ppt-ai/
 │   │   │   ├── fontDatabase.js           # Database font
 │   │   │   └── layoutDatabase.js         # Database layout legacy
 │   │   ├── config/
+│   │   │   ├── aiModels.js               # Konstanta model Gemini aktif terpusat & pelacak 404
 │   │   │   ├── supabase.js               # Konfigurasi Supabase client
 │   │   │   ├── jwt.js                    # Konfigurasi JWT
 │   │   │   └── database.js               # Konfigurasi database
@@ -195,12 +214,13 @@ master-ppt-ai/
 │   ├── src/
 │   │   ├── components/
 │   │   │   ├── Generator/
+│   │   │   │   ├── BackgroundPanel.jsx        # Panel warna solid & upload gambar cover + cek kontras
 │   │   │   │   ├── ThemeSelector.jsx          # Form input tema (judul, deskripsi, bahasa, mode layout)
 │   │   │   │   ├── ManualLayoutSelector.jsx   # Pemilih layout manual per slide (cover/content/closing)
-│   │   │   │   ├── SlidePreview.jsx           # Kanvas preview terpusat, zoom, fullscreen, edit teks, & layout
+│   │   │   │   ├── SlidePreview.jsx           # Kanvas preview terpusat, zoom, fullscreen, & 3 tab edit
 │   │   │   │   ├── LayoutThumbnail.jsx        # Komponen sketsa thumbnail visual 16:9 monokrom
 │   │   │   │   ├── TypographyPanel.jsx        # Panel kontrol tipografi terpadu (font, size, spacing)
-│   │   │   │   ├── LogoUploader.jsx           # Unggah & konfigurasi posisi logo presentasi
+│   │   │   │   ├── LogoUploader.jsx           # Unggah & konfigurasi ukuran (cm) + posisi logo presentasi
 │   │   │   │   ├── SlideCountSelector.jsx     # Pemilih jumlah slide
 │   │   │   │   ├── TextFormattingToolbar.jsx  # Toolbar formatting teks (bold, italic, align)
 │   │   │   │   ├── PlaceholderModal.jsx       # Modal sisipkan placeholder Canva Ipsum
@@ -212,26 +232,29 @@ master-ppt-ai/
 │   │   │       ├── Navbar.jsx                 # Navbar tetap atas (desktop horizontal + menu lipat mobile)
 │   │   │       └── Footer.jsx                 # Footer
 │   │   ├── pages/
+│   │   │   ├── Admin.jsx                      # Panel Admin (Ringkasan, Pengguna, Konten, Kesehatan & API Key)
 │   │   │   ├── Home.jsx                       # Beranda adaptif (Tamu -> GuestWelcome, Login -> WelcomePage)
 │   │   │   ├── Welcome.jsx                    # Halaman penyambut pengguna (ringkasan angka, aktivitas, panduan)
-│   │   │   ├── Login.jsx                      # Halaman login (mengarahkan ke /)
+│   │   │   ├── Login.jsx                      # Halaman login (user -> /, admin -> /admin)
 │   │   │   ├── Register.jsx                   # Halaman registrasi (mengarahkan ke /)
 │   │   │   ├── Dashboard.jsx                  # Dashboard utama (daftar draft tersimpan & riwayat master)
 │   │   │   ├── Drafts.jsx                     # Halaman daftar lengkap draft aktif
 │   │   │   ├── Generator.jsx                  # Generator 4 langkah + pengaman navigasi
 │   │   │   ├── History.jsx                    # Halaman riwayat master lengkap
-│   │   │   └── Profile.jsx                    # Halaman profil pengguna
+│   │   │   └── Profile.jsx                    # Halaman profil & ubah sandi pengguna
 │   │   ├── hooks/
 │   │   │   ├── useAuth.jsx                    # Hook autentikasi + AuthProvider
 │   │   │   ├── useDraft.js                    # Hook manajemen draft
 │   │   │   └── useNavigationGuard.jsx         # Pengaman navigasi klik logo/menu saat ada edit belum tersimpan
 │   │   ├── services/
+│   │   │   ├── admin.js                       # Client API Panel Admin (health, AI settings, stats, CSV)
 │   │   │   ├── ai.js                          # Client API AI (generate + regenerateSlideContent)
 │   │   │   ├── pptx.js                        # Client API PPTX (generate, download, saveHistory, dsb.)
 │   │   │   ├── auth.js                        # Client API autentikasi
 │   │   │   ├── draft.js                       # Client API draft
 │   │   │   └── api.js                         # Axios instance (base URL, interceptor, JWT header)
 │   │   ├── utils/
+│   │   │   ├── backgroundUtils.js             # Validasi gambar latar, crop 16:9 terfokus, & kontras WCAG
 │   │   │   ├── topicSubtopicsGenerator.js     # Generator sub-bab berbasis topik (Client ES Module)
 │   │   │   ├── typographySystem.js            # Sistem tipografi, skala modular, & equalizer tinggi kartu
 │   │   │   ├── slideContentValidator.js       # Validasi sebelum ekspor PPTX (frontend)
@@ -302,19 +325,37 @@ master-ppt-ai/
 
 | Metode | Endpoint | Deskripsi | Akses |
 |---|---|---|---|
-| `POST` | `/api/auth/register` | Pendaftaran akun baru | Publik |
-| `POST` | `/api/auth/login` | Masuk dan memperoleh token JWT | Publik |
+| `POST` | `/api/auth/register` | Pendaftaran akun baru (`role: 'user'`) | Publik |
+| `POST` | `/api/auth/login` | Masuk dan memperoleh token JWT beserta `role` | Publik |
+| `POST` | `/api/auth/logout` | Mengakhiri sesi pengguna | JWT |
+| `GET` | `/api/auth/me` | Mengambil data sesi pengguna aktif | JWT |
 | `GET` | `/api/user/profile` | Mengambil profil pengguna | JWT |
 | `PUT` | `/api/user/profile` | Memperbarui profil pengguna | JWT |
 | `PUT` | `/api/user/password` | Mengubah kata sandi | JWT |
 | `GET` | `/api/health` | Status kesehatan API backend | Publik |
+
+### Panel Admin (`/api/admin/*`)
+
+| Metode | Endpoint | Deskripsi | Akses |
+|---|---|---|---|
+| `GET` | `/api/admin/health/database` | Cek koneksi & latensi basis data Supabase (ms) | Admin (`role: 'admin'`) |
+| `GET` | `/api/admin/health/ai` | Uji koneksi ringan Google Gemini API (cooldown 1 menit) | Admin (`role: 'admin'`) |
+| `GET` | `/api/admin/settings/ai` | Membaca status & API key Gemini tersamar beserta model aktif | Admin (`role: 'admin'`) |
+| `PUT` | `/api/admin/settings/ai` | Memperbarui API key (terenkripsi AES-256-GCM) dan/atau model Gemini | Admin (`role: 'admin'`) |
+| `DELETE` | `/api/admin/settings/ai` | Mengembalikan konfigurasi AI ke nilai bawaan `.env` server | Admin (`role: 'admin'`) |
+| `GET` | `/api/admin/stats` | Statistik pengguna (total, baru 7/30h, aktif 7h, grafik 30 hari) | Admin (`role: 'admin'`) |
+| `GET` | `/api/admin/users` | Daftar pengguna terpaginasi dengan email tersamar | Admin (`role: 'admin'`) |
+| `GET` | `/api/admin/content` | Daftar konten master & draft lintas pengguna (filter, urut, paginasi) | Admin (`role: 'admin'`) |
+| `GET` | `/api/admin/content/:type/:id` | Ringkasan isi slide dalam mode baca-saja | Admin (`role: 'admin'`) |
+| `GET` | `/api/admin/content/export` | Ekspor daftar konten terfilter ke CSV tanpa isi slide/data sensitif | Admin (`role: 'admin'`) |
+| `GET` | `/api/admin/logs` | Riwayat log akses Panel Admin | Admin (`role: 'admin'`) |
 
 ---
 
 ## 🗄️ Skema Database (Supabase / PostgreSQL)
 
 ### Tabel `ppt_users`
-Menyimpan akun pengguna, email terenkripsi, dan hash password bcrypt.
+Menyimpan akun pengguna, email, hash password bcrypt, peran (`role`: `'user'` / `'admin'`), serta `last_login_at`.
 
 ### Tabel `themes`
 Menyimpan konfigurasi tema eksekutif, font pairings, warna hitam-putih, dan layout templates.
@@ -334,6 +375,12 @@ Menyimpan draft presentasi yang sedang dikerjakan:
 - `form_data`, `generated_slides`, `edited_slides`, `recommendations`, `current_step`
 - `created_at`, `updated_at`
 
+### Tabel `admin_access_logs`
+Mencatat audit log setiap akses ke endpoint `/api/admin/*` (`admin_id`, `admin_email`, `method`, `endpoint`, `status_code`, `created_at`).
+
+### Tabel `system_settings`
+Menyimpan konfigurasi dinamis server seperti API key & model Gemini dalam bentuk terenkripsi (`setting_key`, `encrypted_value`, `updated_by`, `updated_at`).
+
 ---
 
 ## 📊 Halaman Aplikasi
@@ -342,13 +389,14 @@ Menyimpan draft presentasi yang sedang dikerjakan:
 |---|---|---|---|
 | `/` | Home / Welcome | Publik & JWT | Beranda penyambut adaptif (versi tamu sebelum login; sapaan & ringkasan pekerjaan setelah login) |
 | `/welcome` | Redirect ke `/` | JWT | Alias rute penyambut yang mengarah ke beranda `/` |
-| `/login` | Login | Publik | Autentikasi masuk pengguna (mengarahkan ke `/`) |
+| `/login` | Login | Publik | Autentikasi masuk (pengguna biasa ke `/`, admin ke `/admin`) |
 | `/register` | Register | Publik | Pendaftaran akun baru (mengarahkan ke `/`) |
 | `/dashboard` | Dashboard | JWT | Daftar draft tersimpan & riwayat master lengkap |
 | `/drafts` | Drafts | JWT | Daftar lengkap draft yang sedang dikerjakan |
 | `/generator` | Generator | JWT | Wizard 4 langkah pembuatan presentasi cerdas |
 | `/history` | Riwayat Master | JWT | Daftar lengkap riwayat master + unduh ulang + hapus |
-| `/profile` | Profil | JWT | Pengaturan data akun dan kata sandi |
+| `/profile` | Profil | JWT | Pengaturan data akun dan ubah kata sandi |
+| `/admin` | Panel Admin | Admin JWT | Pemantauan kesehatan Supabase/Gemini, kelola API key, statistik 30 hari, & konten baca-saja |
 
 ---
 
@@ -416,7 +464,7 @@ Aplikasi telah dikonfigurasi untuk deployment seamless ke Vercel:
 
 | Commit | Deskripsi |
 |---|---|
-| *Terbaru* | 🤖 Penyatuan daftar model Gemini di `backend/src/config/aiModels.js` (`gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-helium`), penghapusan ID usang, penanganan terpisah error 404/429/5xx/timeout, serta pencatatan `meta.model` yang menjawab |
+| `0292146` | 🤖 Penyatuan daftar model Gemini di `backend/src/config/aiModels.js` (`gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-helium`), penghapusan ID usang, penanganan terpisah error 404/429/5xx/timeout, serta pencatatan `meta.model` yang menjawab |
 | `00726e7` | 🔐 Pengelolaan API Key & Model Google Gemini terenkripsi AES-256-GCM dari Panel Admin |
 | `ccffb78` | 🛡️ Penambahan peran admin (`role`), halaman `/admin`, pemantauan kesehatan DB/AI, statistik, & ekspor CSV |
 | `bb26395` | 🖼️ Perbaikan input upload gambar latar cover agar selalu terpasang di DOM & mendukung drag-and-drop |

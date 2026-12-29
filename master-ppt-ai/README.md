@@ -127,7 +127,7 @@ flowchart LR
 | **Ikonografi** | Lucide React | Ikon modern, tajam, dan konsisten |
 | **Notifikasi** | react-hot-toast | Toast notification yang elegan dan responsif |
 | **Backend** | Node.js (v20+) + Express 5 | RESTful API modular dan terstruktur |
-| **AI Engine** | Google Gemini API (`GEMINI_MODEL` + rantai fallback otomatis) | Penyusun materi presentasi, copywriting cerdas, dan regenerasi sub-bab per slide |
+| **AI Engine** | Google Gemini API (`gemini-3.5-flash-lite` + cadangan `gemini-3.1-flash-lite` & `gemini-helium` via `aiModels.js`) | Penyusun materi presentasi, copywriting cerdas, dan regenerasi sub-bab per slide dengan pencatatan `modelVersion` & penanganan 404/429/5xx |
 | **Database** | Supabase (PostgreSQL) | Penyimpanan user, riwayat master, draft presentasi, dan file PPTX |
 | **PPTX Generation** | PptxGenJS v4 | Library generator presentasi PPTX OpenXML berstandar industri |
 | **Deployment** | Vercel Serverless | Platform hosting production untuk frontend dan serverless API |
@@ -376,7 +376,7 @@ Sesuaikan konfigurasi di `master-ppt-ai/backend/.env`:
 PORT=5000
 NODE_ENV=development
 GEMINI_API_KEY=AIzaSy...your_gemini_api_key_here
-GEMINI_MODEL=gemini-2.0-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
 SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
 JWT_SECRET=your_jwt_secret_key_here
@@ -399,7 +399,7 @@ cd master-ppt-ai/frontend && npm install && npm run dev
 Aplikasi telah dikonfigurasi untuk deployment seamless ke Vercel:
 1. Pastikan seluruh environment variables telah diisi pada **Project Settings > Environment Variables** di Vercel:
    - `GEMINI_API_KEY`
-   - `GEMINI_MODEL` (sesuai model Gemini aktif, dengan fallback otomatis di `aiService.js`)
+   - `GEMINI_MODEL` (isi dengan `gemini-3.5-flash-lite`, dengan cadangan otomatis `gemini-3.1-flash-lite` dan `gemini-helium` terpusat di `backend/src/config/aiModels.js`)
    - `SUPABASE_URL`
    - `SUPABASE_SERVICE_ROLE_KEY`
    - `JWT_SECRET`
@@ -416,6 +416,12 @@ Aplikasi telah dikonfigurasi untuk deployment seamless ke Vercel:
 
 | Commit | Deskripsi |
 |---|---|
+| *Terbaru* | 🤖 Penyatuan daftar model Gemini di `backend/src/config/aiModels.js` (`gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-helium`), penghapusan ID usang, penanganan terpisah error 404/429/5xx/timeout, serta pencatatan `meta.model` yang menjawab |
+| `00726e7` | 🔐 Pengelolaan API Key & Model Google Gemini terenkripsi AES-256-GCM dari Panel Admin |
+| `ccffb78` | 🛡️ Penambahan peran admin (`role`), halaman `/admin`, pemantauan kesehatan DB/AI, statistik, & ekspor CSV |
+| `bb26395` | 🖼️ Perbaikan input upload gambar latar cover agar selalu terpasang di DOM & mendukung drag-and-drop |
+| `e11a9f5` | 🎛️ Penataan ulang panel kanan Edit ke dalam 3 tab (`Layout`, `Latar & Logo`, `Teks`) & penyatuan daftar slide |
+| `b840fda` | 📏 Penambahan keterangan ukuran logo dalam sentimeter (cm) & pengaturan latar belakang slide (warna/gambar cover) |
 | `dc29a38` | 🏠 Beranda `/` sebagai halaman penyambut, pengaman navigasi pada logo, tipografi halaman konsisten, & ikon tab monokrom (`favicon.ico`/PNG/SVG) |
 | `cf5ed96` | 🧭 Halaman ringkasan `/welcome` & pengembalian Navbar horizontal tetap di bagian atas pada semua halaman |
 | `1e99476` | 📂 Penambahan halaman terpisah `/drafts` dan penyesuaian alur autentikasi |

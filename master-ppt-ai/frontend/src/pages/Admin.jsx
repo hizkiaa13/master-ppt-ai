@@ -207,7 +207,7 @@ export default function AdminPage() {
   const [aiSettings, setAiSettings] = useState(null);
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [showApiKeyInput, setShowApiKeyInput] = useState(false);
-  const [modelPreset, setModelPreset] = useState('gemini-2.0-flash');
+  const [modelPreset, setModelPreset] = useState('gemini-3.5-flash-lite');
   const [customModelInput, setCustomModelInput] = useState('');
   const [validateBeforeSave, setValidateBeforeSave] = useState(true);
   const [savingAiSettings, setSavingAiSettings] = useState(false);
@@ -359,8 +359,8 @@ export default function AdminPage() {
       if (!isMountedRef.current) return;
       if (res?.success) {
         setAiSettings(res.data);
-        const m = res.data?.model || 'gemini-2.0-flash';
-        const presets = ['gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-2.5-flash', 'gemini-1.5-flash'];
+        const m = res.data?.model || 'gemini-3.5-flash-lite';
+        const presets = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-helium'];
         if (presets.includes(m)) {
           setModelPreset(m);
           setCustomModelInput('');
@@ -1452,10 +1452,9 @@ export default function AdminPage() {
                     }}
                     className="w-full px-3 py-2 text-xs bg-white border border-gray-300 rounded-lg font-medium text-gray-900"
                   >
-                    <option value="gemini-2.0-flash">gemini-2.0-flash (Disarankan)</option>
-                    <option value="gemini-2.0-flash-lite">gemini-2.0-flash-lite (Lebih Ringan)</option>
-                    <option value="gemini-2.5-flash">gemini-2.5-flash</option>
-                    <option value="gemini-1.5-flash">gemini-1.5-flash</option>
+                    <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Utama - Disarankan)</option>
+                    <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (Cadangan 1)</option>
+                    <option value="gemini-helium">gemini-helium (Cadangan 2)</option>
                     <option value="custom">Model Kustom...</option>
                   </select>
 
@@ -1464,7 +1463,7 @@ export default function AdminPage() {
                       type="text"
                       value={customModelInput}
                       onChange={(e) => setCustomModelInput(e.target.value)}
-                      placeholder="Contoh: gemini-2.5-flash-lite"
+                      placeholder="Contoh: gemini-3.5-flash-lite"
                       className="w-full px-3 py-2 text-xs font-mono bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-gray-900"
                     />
                   )}

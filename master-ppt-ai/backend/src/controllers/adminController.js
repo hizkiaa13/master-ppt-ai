@@ -1,5 +1,10 @@
 const { supabase } = require('../config/supabase');
 const {
+  PRIMARY_GEMINI_MODEL,
+  ALL_GEMINI_MODELS,
+  getDefaultGeminiModel,
+} = require('../config/aiModels');
+const {
   maskApiKey,
   getEffectiveAiConfig,
   saveAiConfig,
@@ -175,7 +180,7 @@ async function checkAiHealth(req, res, deps = {}) {
     deps.apiKey !== undefined || deps.modelName !== undefined
       ? {
           apiKey: deps.apiKey !== undefined ? deps.apiKey : process.env.GEMINI_API_KEY,
-          model: deps.modelName || process.env.GEMINI_MODEL || 'gemini-2.0-flash',
+          model: deps.modelName || getDefaultGeminiModel(),
           source: { apiKey: 'env', model: 'env' },
           updatedAt: null,
           updatedBy: null,
@@ -229,7 +234,8 @@ async function getAiSettings(req, res, deps = {}) {
       data: {
         maskedKey: maskApiKey(config.apiKey),
         hasApiKey: Boolean(config.apiKey && config.apiKey !== 'your_gemini_api_key_here'),
-        model: config.model || 'gemini-2.0-flash',
+        model: config.model || PRIMARY_GEMINI_MODEL,
+        availableModels: ALL_GEMINI_MODELS,
         source: config.source,
         updatedAt: config.updatedAt || null,
         updatedBy: config.updatedBy ? maskEmail(config.updatedBy) : null,

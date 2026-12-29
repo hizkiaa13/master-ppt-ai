@@ -87,6 +87,7 @@ async function regenerateSlide(req, res) {
         newLayoutId,
         ...result.data,
       },
+      meta: result.meta || null,
     });
   } catch (error) {
     console.error("Slide regenerate error:", error);

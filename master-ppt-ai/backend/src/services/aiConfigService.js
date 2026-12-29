@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const { supabase } = require('../config/supabase');
+const { PRIMARY_GEMINI_MODEL, getDefaultGeminiModel } = require('../config/aiModels');
 
 const KEY_GEMINI_API = 'gemini_api_key';
 const KEY_GEMINI_MODEL = 'gemini_model';
@@ -77,7 +78,7 @@ async function getEffectiveAiConfig(dbClient = supabase, options = {}) {
   }
 
   const envApiKey = (process.env.GEMINI_API_KEY || '').trim();
-  const envModel = (process.env.GEMINI_MODEL || 'gemini-2.0-flash').trim();
+  const envModel = getDefaultGeminiModel();
 
   let dbApiKey = null;
   let dbModel = null;
@@ -208,7 +209,7 @@ async function resetAiConfig(dbClient = supabase) {
  */
 async function testGeminiConnection({ apiKey, model, fetchFn = global.fetch, timeoutMs = 15000 }) {
   const checkedAt = new Date().toISOString();
-  const modelName = (model || 'gemini-2.0-flash').trim();
+  const modelName = (model || PRIMARY_GEMINI_MODEL).trim();
   const maskedKey = maskApiKey(apiKey);
 
   if (!apiKey || apiKey === 'your_gemini_api_key_here' || apiKey.trim() === '') {
@@ -240,7 +241,7 @@ async function testGeminiConnection({ apiKey, model, fetchFn = global.fetch, tim
       signal: controller.signal,
       body: JSON.stringify({
         contents: [{ parts: [{ text: 'Balas tepat satu kata: OK' }] }],
-        generationConfig: { maxOutputTokens: 8, temperature: 0 },
+        generationConfig: { maxOutputTokens: 256, temperature: 0 },
       }),
     });
 
@@ -307,11 +308,13 @@ async function testGeminiConnection({ apiKey, model, fetchFn = global.fetch, tim
     }
 
     const isSlow = responseTimeMs > 10000;
+    const respondingModel = rawBody?.modelVersion || modelName;
     return {
       ok: true,
       status: isSlow ? 'slow' : 'normal',
       label: isSlow ? 'Lambat' : 'Normal',
-      model: modelName,
+      model: respondingModel,
+      requestedModel: modelName,
       maskedKey,
       responseTimeMs,
       checkedAt,

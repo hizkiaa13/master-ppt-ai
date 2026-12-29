@@ -4,6 +4,11 @@ require("dotenv").config();
 
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 const { getEffectiveAiConfig } = require("./aiConfigService");
+const {
+  getOrderedGeminiModels,
+  markModelUnavailable,
+  classifyGeminiError,
+} = require("../config/aiModels");
 const { buildMasterPrompt, buildSingleSlideRetryPrompt } = require("../prompts/masterPrompt");
 const { buildRegenerateSlidePrompt } = require("../prompts/regenerateSlidePrompt");
 const {
@@ -26,6 +31,91 @@ const {
   getAllBusinessNames,
   getAllPersonNames,
 } = require("../utils/placeholderToolkit");
+
+const TOTAL_GENERATE_BUDGET_MS = 50000;
+const PER_ATTEMPT_GENERATE_TIMEOUT_MS = 25000;
+const TOTAL_REGEN_BUDGET_MS = 28000;
+const PER_ATTEMPT_REGEN_TIMEOUT_MS = 14000;
+const TRANSIENT_RETRY_DELAY_MS = 350;
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Call Gemini model.generateContent with per-attempt timeout, request budget guard,
+ * and structured error classification:
+ * - 404/NOT_FOUND -> marks model unavailable for running process and skips immediately
+ * - 429 -> skips immediately without marking model dead
+ * - 5xx/timeout -> 1 short retry if within budget, then moves to next model
+ */
+async function callModelWithRetry({
+  genAI,
+  modelName,
+  generationConfig,
+  prompt,
+  perAttemptTimeoutMs,
+  requestDeadlineMs,
+  onAttempt,
+  modelFactory,
+}) {
+  const maxTriesForTransient = 2; // 1 initial attempt + 1 short retry on 5xx/timeout
+
+  for (let tryIdx = 1; tryIdx <= maxTriesForTransient; tryIdx++) {
+    const remainingMs = requestDeadlineMs - Date.now();
+    if (remainingMs < 1500) {
+      const budgetErr = new Error("Batas waktu total permintaan AI terlampaui.");
+      budgetErr.code = "TOTAL_BUDGET_EXCEEDED";
+      throw budgetErr;
+    }
+
+    const attemptTimeoutMs = Math.min(perAttemptTimeoutMs, remainingMs);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), attemptTimeoutMs);
+    if (onAttempt) onAttempt();
+
+    try {
+      const model = modelFactory
+        ? modelFactory(modelName, generationConfig, attemptTimeoutMs)
+        : genAI.getGenerativeModel({ model: modelName, generationConfig }, { timeout: attemptTimeoutMs });
+
+      const result = await model.generateContent(prompt, {
+        timeout: attemptTimeoutMs,
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      const response = await result.response;
+      const respondingModel = response?.modelVersion || modelName;
+      return { response, text: response.text(), respondingModel };
+    } catch (err) {
+      clearTimeout(timer);
+      const errType = classifyGeminiError(err);
+
+      if (errType === "not_found") {
+        markModelUnavailable(modelName, err.message);
+        err._aiAction = "skip_dead";
+        throw err;
+      }
+
+      if (errType === "rate_limit") {
+        err._aiAction = "skip_rate_limit";
+        throw err;
+      }
+
+      if (errType === "transient" && tryIdx < maxTriesForTransient) {
+        const afterFailureRemaining = requestDeadlineMs - Date.now();
+        if (afterFailureRemaining > TRANSIENT_RETRY_DELAY_MS + 1500) {
+          console.warn(`[AI Retry] Gangguan sementara (${modelName}): ${err.message}. Mencoba ulang 1x...`);
+          await sleep(TRANSIENT_RETRY_DELAY_MS);
+          continue;
+        }
+      }
+
+      err._aiAction = errType === "transient" ? "next_transient" : "next_other";
+      throw err;
+    }
+  }
+}
 
 /**
  * Clean and parse JSON response from Gemini
@@ -455,7 +545,7 @@ function getRuleBasedFallback({
  * Main AI generation function for Base Master (Hitam & Putih)
  * Menerapkan alur 3 tahap dengan validasi slide bebas dummy text & retry per slide
  */
-async function generateCopywriting(input) {
+async function generateCopywriting(input, deps = {}) {
   const {
     title,
     description = "",
@@ -467,13 +557,17 @@ async function generateCopywriting(input) {
 
   const effectiveSlideCount = Math.min(Math.max(parseInt(slideCount) || 5, 1), 15);
   const isEn = (outputLanguage || "id").toLowerCase() === "en";
+  const reqStartedNs = process.hrtime.bigint();
+  const requestDeadlineMs = Date.now() + (deps.totalBudgetMs || TOTAL_GENERATE_BUDGET_MS);
+  const perAttemptTimeoutMs = deps.perAttemptTimeoutMs || PER_ATTEMPT_GENERATE_TIMEOUT_MS;
+  let attempts = 0;
 
-  const aiConfig = await getEffectiveAiConfig();
+  const aiConfig = deps.aiConfig || (await getEffectiveAiConfig());
   const apiKey = aiConfig.apiKey;
 
   if (!apiKey || apiKey === "your_gemini_api_key_here" || apiKey.trim() === "") {
     console.warn("GEMINI_API_KEY tidak dikonfigurasi. Menggunakan rule-based fallback.");
-    return getRuleBasedFallback({
+    const fallbackResult = getRuleBasedFallback({
       title,
       description,
       outputLanguage,
@@ -481,32 +575,26 @@ async function generateCopywriting(input) {
       layoutMode,
       layoutSelections,
     });
+    return {
+      ...fallbackResult,
+      meta: { model: "local-fallback", attempts: 0, usedLocalFallback: true },
+    };
   }
 
-  const configuredModel = aiConfig.model || process.env.GEMINI_MODEL;
-  const candidateModels = [
-    configuredModel,
-    "gemini-2.0-flash",
-    "gemini-2.0-flash-lite",
-    "gemini-1.5-flash",
-    "gemini-flash-lite-latest",
-  ].filter((m) => m && typeof m === "string" && m.trim().length > 0);
-
-  const modelsToTry = [...new Set(candidateModels)];
+  const modelsToTry = deps.modelsToTry || getOrderedGeminiModels(aiConfig.model);
 
   for (const modelName of modelsToTry) {
+    if (Date.now() >= requestDeadlineMs - 1500) {
+      console.warn("[AI Generation] Batas waktu total permintaan hampir habis, beralih ke fallback lokal.");
+      break;
+    }
+
     try {
-      const genAI = new GoogleGenerativeAI(apiKey);
-      const model = genAI.getGenerativeModel(
-        {
-          model: modelName,
-          generationConfig: {
-            temperature: 0.65,
-            responseMimeType: "application/json",
-          },
-        },
-        { timeout: 35000 }
-      );
+      const genAI = deps.genAI || new GoogleGenerativeAI(apiKey);
+      const generationConfig = {
+        temperature: 0.65,
+        responseMimeType: "application/json",
+      };
 
       // ─── PERCOBAAN 1: Prompt Standar ─────────────────────────
       console.log(`[AI Generation] Percobaan 1: Mengirim prompt ke ${modelName} (mode: ${layoutMode})...`);
@@ -520,9 +608,18 @@ async function generateCopywriting(input) {
         layoutSelections,
       });
 
-      const result = await model.generateContent(prompt);
-      const response = await result.response;
-      let parsed = cleanAndParseJSON(response.text());
+      const firstCall = await callModelWithRetry({
+        genAI,
+        modelName,
+        generationConfig,
+        prompt,
+        perAttemptTimeoutMs,
+        requestDeadlineMs,
+        onAttempt: () => { attempts += 1; },
+        modelFactory: deps.modelFactory,
+      });
+      let respondingModel = firstCall.respondingModel || modelName;
+      let parsed = cleanAndParseJSON(firstCall.text);
 
       if (!parsed.slides || !Array.isArray(parsed.slides) || parsed.slides.length === 0) {
         throw new Error("Format respons AI tidak memiliki array 'slides' yang valid");
@@ -533,7 +630,7 @@ async function generateCopywriting(input) {
       console.log(`[AI Validation] Percobaan 1 Relevansi: ${relevance.relevanceScore}% (${relevance.relevantSlides}/${relevance.totalSlides} slide cocok)`);
 
       // ─── PERCOBAAN 2: Jika relevansi < 60%, Jalankan Retry Deck Penuh ─────
-      if (!relevance.isRelevant) {
+      if (!relevance.isRelevant && requestDeadlineMs - Date.now() > 3000) {
         console.warn(`[AI Validation] Relevansi rendah (${relevance.relevanceScore}% < 60%). Percobaan 2: Menjalankan retry dengan instruksi anti-drift tegas...`);
         const retryPrompt = buildMasterPrompt({
           title,
@@ -546,9 +643,18 @@ async function generateCopywriting(input) {
         });
 
         try {
-          const retryResult = await model.generateContent(retryPrompt);
-          const retryResponse = await retryResult.response;
-          const retryParsed = cleanAndParseJSON(retryResponse.text());
+          const retryCall = await callModelWithRetry({
+            genAI,
+            modelName,
+            generationConfig,
+            prompt: retryPrompt,
+            perAttemptTimeoutMs,
+            requestDeadlineMs,
+            onAttempt: () => { attempts += 1; },
+            modelFactory: deps.modelFactory,
+          });
+          respondingModel = retryCall.respondingModel || respondingModel;
+          const retryParsed = cleanAndParseJSON(retryCall.text);
 
           if (retryParsed.slides && Array.isArray(retryParsed.slides) && retryParsed.slides.length > 0) {
             const retryRelevance = validateContentRelevance(retryParsed, title);
@@ -583,8 +689,9 @@ async function generateCopywriting(input) {
 
           const currentSlide = parsed.slides[targetIndex];
 
-          // Lakukan retry hingga 2 kali untuk slide bermasalah
+          // Lakukan retry hingga 2 kali untuk slide bermasalah selama masih ada waktu anggaran
           for (let attempt = 1; attempt <= 2; attempt++) {
+            if (requestDeadlineMs - Date.now() < 2000) break;
             try {
               console.log(`[Slide Retry] Mencoba perbaiki Slide ${invalidInfo.slideNumber} (Percobaan ${attempt})...`);
               const singlePrompt = buildSingleSlideRetryPrompt({
@@ -597,9 +704,18 @@ async function generateCopywriting(input) {
                 reasons: invalidInfo.reasons,
               });
 
-              const singleRes = await model.generateContent(singlePrompt);
-              const singleText = (await singleRes.response).text();
-              const singleParsed = cleanAndParseJSON(singleText);
+              const singleCall = await callModelWithRetry({
+                genAI,
+                modelName,
+                generationConfig,
+                prompt: singlePrompt,
+                perAttemptTimeoutMs,
+                requestDeadlineMs,
+                onAttempt: () => { attempts += 1; },
+                modelFactory: deps.modelFactory,
+              });
+              respondingModel = singleCall.respondingModel || respondingModel;
+              const singleParsed = cleanAndParseJSON(singleCall.text);
 
               if (singleParsed && singleParsed.title && !isDummyText(singleParsed.title)) {
                 if (Array.isArray(singleParsed.content) && singleParsed.content.length > 0) {
@@ -609,7 +725,7 @@ async function generateCopywriting(input) {
                       ...currentSlide,
                       ...singleParsed,
                       slideNumber: invalidInfo.slideNumber,
-                      layoutId: currentSlide.layoutId, // pertahankan layout
+                      layoutId: currentSlide.layoutId,
                     };
                     console.log(`✅ [Slide Retry] Slide ${invalidInfo.slideNumber} berhasil diperbaiki melalui AI retry!`);
                     break;
@@ -680,20 +796,31 @@ async function generateCopywriting(input) {
         layoutReason: s.layoutReason,
       }));
 
-      console.log(`✅ Berhasil menghasilkan ${parsed.slides.length} slide 100% bebas dummy text menggunakan Gemini (${modelName})`);
+      const totalMs = Math.round(Number(process.hrtime.bigint() - reqStartedNs) / 1e6);
+      console.log(`✅ [AI Generation] model=${respondingModel} (called=${modelName}) attempts=${attempts} durationMs=${totalMs} slides=${parsed.slides.length}`);
 
       return {
         success: true,
         data: parsed,
+        meta: {
+          model: respondingModel,
+          attempts,
+          usedLocalFallback: false,
+        },
       };
     } catch (err) {
-      console.warn(`[AI Generation] Gagal menggunakan model ${modelName}:`, err.message);
+      if (err.code === "TOTAL_BUDGET_EXCEEDED") {
+        console.warn(`[AI Generation] ${err.message}`);
+        break;
+      }
+      console.warn(`[AI Generation] Model ${modelName} gagal (${err._aiAction || 'error'}):`, err.message);
     }
   }
 
   // Jika seluruh model Gemini gagal, aktifkan rule-based fallback cerdas
-  console.warn("Semua model Gemini gagal. Mengaktifkan Rule-Based Fallback dinamis.");
-  return getRuleBasedFallback({
+  const totalMs = Math.round(Number(process.hrtime.bigint() - reqStartedNs) / 1e6);
+  console.warn(`⚠️ [AI Generation] Semua model gagal, memakai Rule-Based Fallback lokal. attempts=${attempts} durationMs=${totalMs}`);
+  const fallbackResult = getRuleBasedFallback({
     title,
     description,
     outputLanguage,
@@ -701,6 +828,14 @@ async function generateCopywriting(input) {
     layoutMode,
     layoutSelections,
   });
+  return {
+    ...fallbackResult,
+    meta: {
+      model: "local-fallback",
+      attempts,
+      usedLocalFallback: true,
+    },
+  };
 }
 
 /**
@@ -714,16 +849,19 @@ async function regenerateSlideContent({
   outputLanguage = 'id',
   existingContent = [],
   newPointCount = 3,
-}) {
+}, deps = {}) {
   const isEn = (outputLanguage || 'id').toLowerCase() === 'en';
   const targetCount = Math.min(Math.max(parseInt(newPointCount, 10) || 3, 1), 6);
   const safeTitle = slideTitle || (isEn ? 'Strategic Focus' : 'Fokus Strategis');
   const safeTheme = slideTheme || safeTitle;
+  const reqStartedNs = process.hrtime.bigint();
+  const requestDeadlineMs = Date.now() + (deps.totalBudgetMs || TOTAL_REGEN_BUDGET_MS);
+  const perAttemptTimeoutMs = deps.perAttemptTimeoutMs || PER_ATTEMPT_REGEN_TIMEOUT_MS;
+  let attempts = 0;
 
   const validExisting = (existingContent || [])
     .filter((p) => p && typeof p === 'string' && !isDummyText(p));
 
-  // Fallback points builder using dynamic topic-derived subtopics (no generic dummy text)
   const buildSubstantiveFallbackPoints = () => {
     return generateTopicDerivedSubtopics({
       slideTitle: safeTitle,
@@ -734,18 +872,11 @@ async function regenerateSlideContent({
     });
   };
 
-  const aiConfig = await getEffectiveAiConfig();
+  const aiConfig = deps.aiConfig || (await getEffectiveAiConfig());
   const apiKey = aiConfig.apiKey;
-  if (apiKey && apiKey !== "your_gemini_api_key_here") {
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const candidateModels = [
-      aiConfig.model || process.env.GEMINI_MODEL,
-      "gemini-2.5-flash",
-      "gemini-2.0-flash",
-      "gemini-1.5-flash",
-      "gemini-1.5-pro",
-      "gemini-pro",
-    ].filter(Boolean);
+  if (apiKey && apiKey !== "your_gemini_api_key_here" && apiKey.trim() !== "") {
+    const genAI = deps.genAI || new GoogleGenerativeAI(apiKey);
+    const candidateModels = deps.modelsToTry || getOrderedGeminiModels(aiConfig.model);
 
     const prompt = buildRegenerateSlidePrompt({
       slideTitle: safeTitle,
@@ -758,19 +889,31 @@ async function regenerateSlideContent({
     });
 
     for (const modelName of candidateModels) {
+      if (Date.now() >= requestDeadlineMs - 1500) {
+        console.warn("[Slide Regeneration] Batas waktu total tercapai, beralih ke fallback lokal.");
+        break;
+      }
+
       try {
-        const model = genAI.getGenerativeModel({
-          model: modelName,
-          generationConfig: {
-            temperature: 0.3,
-            topP: 0.85,
-            maxOutputTokens: 2048,
-          },
+        const generationConfig = {
+          temperature: 0.3,
+          topP: 0.85,
+          maxOutputTokens: 2048,
+        };
+
+        const callRes = await callModelWithRetry({
+          genAI,
+          modelName,
+          generationConfig,
+          prompt,
+          perAttemptTimeoutMs,
+          requestDeadlineMs,
+          onAttempt: () => { attempts += 1; },
+          modelFactory: deps.modelFactory,
         });
 
-        const result = await model.generateContent(prompt);
-        const responseText = result.response.text();
-        const parsed = cleanAndParseJSON(responseText);
+        const respondingModel = callRes.respondingModel || modelName;
+        const parsed = cleanAndParseJSON(callRes.text);
 
         if (parsed && Array.isArray(parsed.points) && parsed.points.length > 0) {
           const cleanedPoints = parsed.points
@@ -778,6 +921,8 @@ async function regenerateSlideContent({
             .filter((p) => p && !isDummyText(p));
 
           if (cleanedPoints.length >= targetCount) {
+            const totalMs = Math.round(Number(process.hrtime.bigint() - reqStartedNs) / 1e6);
+            console.log(`✅ [Slide Regeneration] model=${respondingModel} (called=${modelName}) attempts=${attempts} durationMs=${totalMs}`);
             return {
               success: true,
               data: {
@@ -785,9 +930,13 @@ async function regenerateSlideContent({
                 points: cleanedPoints.slice(0, targetCount),
                 isFallback: false,
               },
+              meta: {
+                model: respondingModel,
+                attempts,
+                usedLocalFallback: false,
+              },
             };
           } else if (cleanedPoints.length > 0) {
-            // Jika AI mengembalikan sebagian poin, lengkapi dengan topic-derived generator
             const completed = generateTopicDerivedSubtopics({
               slideTitle: safeTitle,
               presentationTopic: safeTheme,
@@ -795,6 +944,8 @@ async function regenerateSlideContent({
               targetCount,
               isEn,
             });
+            const totalMs = Math.round(Number(process.hrtime.bigint() - reqStartedNs) / 1e6);
+            console.log(`✅ [Slide Regeneration] (partial+local) model=${respondingModel} (called=${modelName}) attempts=${attempts} durationMs=${totalMs}`);
             return {
               success: true,
               data: {
@@ -802,23 +953,39 @@ async function regenerateSlideContent({
                 points: completed,
                 isFallback: false,
               },
+              meta: {
+                model: respondingModel,
+                attempts,
+                usedLocalFallback: false,
+              },
             };
           }
         }
       } catch (geminiErr) {
-        console.warn(`[Slide Regeneration] Model ${modelName} failed:`, geminiErr.message);
+        if (geminiErr.code === "TOTAL_BUDGET_EXCEEDED") {
+          console.warn(`[Slide Regeneration] ${geminiErr.message}`);
+          break;
+        }
+        console.warn(`[Slide Regeneration] Model ${modelName} failed (${geminiErr._aiAction || 'error'}):`, geminiErr.message);
       }
     }
   }
 
   // Fallback if AI call fails or is unavailable
   const fallbackPoints = buildSubstantiveFallbackPoints();
+  const totalMs = Math.round(Number(process.hrtime.bigint() - reqStartedNs) / 1e6);
+  console.warn(`⚠️ [Slide Regeneration] Fallback lokal aktif. attempts=${attempts} durationMs=${totalMs}`);
   return {
     success: true,
     data: {
       slideTitle: safeTitle,
       points: fallbackPoints,
       isFallback: true,
+    },
+    meta: {
+      model: "local-fallback",
+      attempts,
+      usedLocalFallback: true,
     },
   };
 }
